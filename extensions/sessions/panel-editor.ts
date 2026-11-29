@@ -1,14 +1,11 @@
 import type { CustomEditor, ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import type { Component, TUI, TuiMouseEvent } from "@earendil-works/pi-tui";
+import type { TUI, TuiMouseEvent } from "@earendil-works/pi-tui";
 import type { EditorCaption } from "./usage-footer.ts";
-import { FLOAT_BANDS, FLOAT_FRAMES } from "./mascot-icon.ts";
-
-import { GESTURE_ART } from "./mascot-gesture-art.ts";
-import { mascotMotion, registerMascotRuns, type Pose } from "./mascot-motion.ts";
+import { PANEL_BANDS, PANEL_PNG } from "./mascot-static-art.ts";
 
 type Paint = Pick<typeof import("@earendil-works/pi-tui"), "Image" | "getCapabilities" | "getCellDimensions" | "colorToOkhsl" | "okhslColor" | "backgroundAnsi" | "stripTerminalSequences" | "visibleWidth" | "CURSOR_MARKER" | "renderFakeCursor">;
 
-type EditorHost = TUI & { getFocusedComponent?(): Component | null; hasActiveSelection?(): boolean };
+type EditorHost = TUI & { hasActiveSelection?(): boolean };
 
 // Adopt the lightness of Pi's neutral panel, not the accent or the mascot's colors. Theme.colors
 // changes with the palette, including late terminal replies. Never send a second color query.
@@ -74,21 +71,13 @@ function draftSurface(body: string[], width: number, control: Control | undefine
 
 /** Add only the Panel hit target. The same editor owns the draft, cursor and history in both layouts. */
 export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor, draw: Paint, toggle: () => void,
-  caption?: EditorCaption, notices?: { needsAnswer(): boolean; tasksOnRight(): boolean }) {
-  let stop: (() => void) | undefined, repaint: (() => void) | undefined;
-  const run = registerMascotRuns(pi, () => repaint?.());
-  pi.on("session_shutdown", () => { stop?.(); stop = undefined; });
+  caption?: EditorCaption) {
   pi.on("session_start", (_event, ctx) => {
     // Don't displace an independently installed editor; the shortcut and command remain available.
     if (ctx.mode !== "tui" || ctx.ui.getEditorComponent()) return;
     const imagesEnabled = pi.getSettings().terminal?.showImages !== false;
     const useSurface = !process.env.NO_COLOR && process.env.TERM !== "dumb";
     ctx.ui.setEditorComponent((tui: EditorHost, theme, kb) => {
-      stop?.();
-      let live = true, until: number | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-      const pause = () => { clearTimeout(timer); timer = undefined; until = undefined; };
-      repaint = () => { if (live) tui.requestRender(); };
-      stop = () => { live = false; pause(); repaint = undefined; };
       const [cursorOpen, cursorClose] = draw.renderFakeCursor("\0").split("\0");
       // Image lines bypass Pi's terminal normalization. Keep tabs, Thai/Lao AM and
       // any non-editor control sequence on an ordinary text line.
@@ -97,51 +86,11 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
       const icon = (png: string, cols: number, rows: number) => new draw.Image(png, "image/png", { fallbackColor: s => s }, { maxWidthCells: cols, maxHeightCells: rows });
       type Images = { compact: ReturnType<typeof icon>; large: ReturnType<typeof icon>; strips?: ReturnType<typeof icon>[] };
       const editor = new class extends Base {
-        private motion = mascotMotion();
-        private shown: Pose = "sleep";
-        private art = new Map<Pose, Images>();
-        private tile(frame: Pose) {
-          let tile = this.art.get(frame);
-          if (!tile) {
-            const png = typeof frame === "number" ? FLOAT_FRAMES[frame] : GESTURE_ART[frame][0];
-            tile = { compact: icon(png, COMPACT_COLS, 3), large: icon(png, LARGE_COLS, LARGE_ROWS) };
-            this.art.set(frame, tile);
-          }
-          return tile;
-        }
-        private bandMarks(frame: Pose, tile: Images) {
-          tile.strips ??= (typeof frame === "number" ? FLOAT_BANDS[frame] : GESTURE_ART[frame].slice(1)).map(png => icon(png, LARGE_COLS, 1));
+        private art?: Images;
+        private bandMarks(tile: Images) {
+          tile.strips ??= PANEL_BANDS.map(png => icon(png, LARGE_COLS, 1));
           return tile.strips.map(part => stamp(part.render(LARGE_COLS + 2)[0], LARGE_COLS));
         }
-        private nextFrame() {
-          if (!live || tui.getFocusedComponent?.() !== this) { pause(); return this.shown; }
-          const { pose, next } = this.motion.frame(run, notices?.needsAnswer() ?? false, !!run.helperWait && !!notices?.tasksOnRight());
-          if (next !== until) {
-            pause();
-            if (next !== undefined) {
-              until = next;
-              timer = setTimeout(() => {
-                timer = undefined; until = undefined;
-                if (live && tui.getFocusedComponent?.() === this) tui.requestRender();
-              }, Math.max(1, Math.ceil(next - performance.now())));
-              timer.unref();
-            }
-          }
-          return this.shown = pose;
-        }
-        private editing = false;
-        private observeDraft(typed: boolean) {
-          if (!live || !imagesEnabled) return;
-          const pos = this.getCursor();
-          this.motion.draft(pos.col > 0 || pos.line > 0 || this.getText().length > 0, typed);
-        }
-        handleInput(data: string) {
-          this.editing = true;
-          try { super.handleInput(data); } // Pi handles shortcuts, paste, submission and editing without interception.
-          finally { this.editing = false; this.observeDraft(true); }
-        }
-        setText(text: string) { super.setText(text); if (!this.editing) this.observeDraft(false); }
-        insertTextAtCursor(text: string) { super.insertTextAtCursor(text); if (!this.editing) this.observeDraft(false); }
         private layout?: Layout;
         private pressedAt?: Hit;
         private bottom = "";
@@ -164,7 +113,7 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
           this.layout = undefined;
           const native = this.nativeRows(width), border = native.indexOf("", 1);
           const usage = caption?.line(this, width);
-          if (border < 0) { pause(); return usage === undefined ? native : [...native, usage]; }
+          if (border < 0) return usage === undefined ? native : [...native, usage];
           const visible = (line: string) => !!draw.stripTerminalSequences(line).trim();
           const head = visible(native[0]) ? [native[0]] : [], tail = visible(this.bottom) ? [this.bottom] : [];
           const draft = native.slice(1, border), menu = native.slice(border + 1);
@@ -172,13 +121,11 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
           let control: Control | undefined;
           if (imagesEnabled && width >= 20 && draw.getCapabilities().images === "kitty") {
             const dims = draw.getCellDimensions(), cells = `${dims.widthPx}:${dims.heightPx}`;
+            const tile: Images = this.art ??= { compact: icon(PANEL_PNG, COMPACT_COLS, 3), large: icon(PANEL_PNG, LARGE_COLS, LARGE_ROWS) };
             if (cells !== this.cells) {
               this.cells = cells;
-              for (const { compact, large, strips } of this.art.values()) {
-                compact.invalidate(); large.invalidate(); strips?.forEach(part => part.invalidate());
-              }
+              tile.compact.invalidate(); tile.large.invalidate(); tile.strips?.forEach(part => part.invalidate());
             }
-            const frame = this.nextFrame(), tile = this.tile(frame);
             // Pi's Image.render reserves two columns from the supplied width.
             const small = tile.compact.render(COMPACT_COLS + 2), big = tile.large.render(LARGE_COLS + 2);
             control = { graphic: true, rows: small.length, cells: stamp(small[0], COMPACT_COLS) };
@@ -186,10 +133,9 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
             // Regular Pi writes top-to-bottom; a later text row can erase a multi-row Kitty
             // placement. Draw independent one-row slices there, never over a sibling component.
             if (!regular || (big.length === LARGE_ROWS && (usage === undefined || safeImageRow(draw.stripTerminalSequences(usage)))))
-              control.large = { rows: big.length, cells: stamp(big[0], LARGE_COLS), bands: regular ? () => this.bandMarks(frame, tile) : undefined };
-          } else {
-            pause();
-            if (width >= 10) control = { graphic: false, rows: 1, cells: ctx.ui.theme.fg("accent", PANEL_LABEL) };
+              control.large = { rows: big.length, cells: stamp(big[0], LARGE_COLS), bands: regular ? () => this.bandMarks(tile) : undefined };
+          } else if (width >= 10) {
+            control = { graphic: false, rows: 1, cells: ctx.ui.theme.fg("accent", PANEL_LABEL) };
           }
           const surface = draftSurface(draft, width, control, safeImageRow, !!tui.hasActiveSelection?.() || tui.hasOverlay());
           const body = surface.lines.map((line, i) => ink && i < surface.lines.length - surface.spill ? `${ink}${line}\x1b[49m` : line);

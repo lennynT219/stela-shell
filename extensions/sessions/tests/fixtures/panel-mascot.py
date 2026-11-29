@@ -1,8 +1,8 @@
 """The editor button, Kitty placement and focus transitions, in disposable Pi terminals."""
 import os
-import re
 from activity_fixture import workspace
-from terminal_fixture import ANSI, Terminal, has
+from kitty_portrait import PLACEMENT, tiles
+from terminal_fixture import Terminal, has
 
 DRAFT='borrador reservado · 漢字'
 
@@ -17,28 +17,18 @@ def check(protocol):
             row,s=target(lines)
             if protocol=='kitty':
                 # Absolute column of the graphics placement: click its colored region OR the reserved right padding.
-                col=len(s.split('\x1b_G')[0]); match=re.search(r'\x1b_G[^;]*?c=(\d+),r=(\d+)',s); assert match, repr(s)[:500]
+                col=len(s.split('\x1b_G')[0]); match=PLACEMENT.search(s); assert match, repr(s)[:500]
                 assert int(match[1])>=2 and int(match[2])>=2
                 if far: col+=6; row+=int(match[2])-1
             else: col=s.index('[Panel]')+(6 if far else 1)
             for m in ['M','m']: t.key(f'\x1b[<0;{col+1};{row+1}{m}'.encode())
         try:
-            t.wait(lambda l,d:target(l),'visible at rest'); t.paste(DRAFT)
-            lines=t.wait(lambda l,d:target(l) and d==DRAFT,'draft before click')
+            rest=t.wait(lambda l,d:target(l) and has(l,'Ctx '),'visible at rest'); t.paste(DRAFT)
+            lines=t.wait(lambda l,d:target(l) and d==DRAFT and has(l,DRAFT),'draft before click')
             if protocol=='kitty':
-                # Frames must change without typing, moving the anchor or reallocating the hit rectangle.
-                anchor=None; images=set()
-                def floated(lines,draft):
-                    nonlocal anchor
-                    if draft!=DRAFT or not target(lines): return False
-                    row,s=target(lines); prefix,seq=s.split('\x1b_G',1)
-                    header=seq.split(';',1)[0]; dims=tuple(re.search(r'c=(\d+),r=(\d+)',header).groups())
-                    where=(row,len(prefix),dims)
-                    if anchor is None: anchor=where
-                    assert where==anchor,(where,anchor)
-                    images.add(re.search(r'(?:^|,)i=(\d+)',header)[1])
-                    return len(images)==6
-                lines=t.wait(floated,'five float heights and one blink at the original hit target')
+                # The same PNG and placement remain clickable after the draft gets focus.
+                before, = tiles(rest); after, = tiles(lines)
+                assert after == before, (before, after)
             hit(lines,True)
             lines=t.wait(lambda l,d:target(l) and has(l,'Panel · [Cerrar') and has(l,DRAFT),'wide rail and mascot coexist'); hit(lines)
             t.wait(lambda l,d:not has(l,'Panel · [Cerrar') and d==DRAFT,'second tap closes rail')

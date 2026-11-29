@@ -1,24 +1,18 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFile, spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { FLOAT_BANDS, FLOAT_FRAMES } from "../mascot-icon.ts";
 
-const bytes = (s: string) => Buffer.from(s, "base64");
-const size = (b: Buffer) => [b.readUInt32BE(16), b.readUInt32BE(20)];
+import { PANEL_BANDS, PANEL_PNG } from "../mascot-static-art.ts";
 
-test("Stela ships the HD resting PNG at its native resolution and four one-row crops per pose", () => {
-  const rest = readFileSync(new URL("../../../media/images/stela-idle-144.png", import.meta.url));
-  assert.deepEqual(bytes(FLOAT_FRAMES[2]), rest);
-  assert.equal(new Set(FLOAT_FRAMES).size, 6);
-  assert.equal(FLOAT_BANDS.length, FLOAT_FRAMES.length);
-  for (const [i, png] of FLOAT_FRAMES.entries()) {
-    assert.deepEqual(size(bytes(png)), [144, 144]);
-    assert.equal(FLOAT_BANDS[i].length, 4);
-    for (const band of FLOAT_BANDS[i]) assert.deepEqual(size(bytes(band)), [144, 36]);
-  }
+test("authoring: the 144 px portrait and its four crops match the still SVG", t => {
+  const script = fileURLToPath(new URL("./fixtures/mascot-artwork.py", import.meta.url));
+  const run = spawnSync("python3", ["-B", script], { input: JSON.stringify([PANEL_PNG, ...PANEL_BANDS]), encoding: "utf8", timeout: 15_000 });
+  if ((run.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return t.skip("Python 3 not installed");
+  assert.ifError(run.error);
+  if (run.status === 77) return t.skip(run.stderr.trim());
+  assert.equal(run.status, 0, run.stderr);
 });
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;

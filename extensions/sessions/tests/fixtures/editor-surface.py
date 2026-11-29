@@ -5,10 +5,10 @@ import re
 import sys
 import time
 from activity_fixture import pi_args, workspace
+from kitty_portrait import PLACEMENT, without_images
 from terminal_fixture import ANSI, F8, Terminal, has
 
 BG = re.compile(r'\x1b\[48;(2;\d+;\d+;\d+|5;\d+)m')
-KITTY = re.compile(r'\x1b_G[^;]*?c=(\d+),r=(\d+)[^;]*;[^\x1b]*\x1b\\')
 FOOTER = 'Ctx 0% · US$0.00 · deterministic'
 WIDTH = 54
 
@@ -24,7 +24,7 @@ def capture(t, draft, needle):
 
 
 def plain(line):
-    return ANSI.sub('', KITTY.sub('', line))
+    return ANSI.sub('', without_images(line))
 
 
 def measure(lines, draft, width, short, kitty, gap):
@@ -51,7 +51,7 @@ def measure(lines, draft, width, short, kitty, gap):
     assert '─' * width not in '\n'.join(text[top:foot[0] + 1])
     target = None
     if kitty:
-        row, m = next((i, m) for i in range(top, bottom + 1) if (m := KITTY.search(lines[i])))
+        row, m = next((i, m) for i in range(top, bottom + 1) if (m := PLACEMENT.search(lines[i])))
         col = len(plain(lines[row][:m.start()])); exposed = row + int(m[2]) - 1
         assert exposed == bottom + 1 and (exposed != foot[0] or len(FOOTER) < col)
         target = (exposed, col + int(m[1]) // 2)
@@ -101,7 +101,7 @@ def check(theme, kitty, rgb, no_color=False):
                 row = next(i for i, s in enumerate(lines) if 'Final sin enviar.' in plain(s))
                 mouse(t, 0, row, 0, 'M'); mouse(t, 32, row, 4, 'M')
                 selected = capture(t, draft, 'Primera linea.')
-                assert re.search(r'\x1b\[7mFinal', selected[row]) and not KITTY.search(selected[row])
+                assert re.search(r'\x1b\[7mFinal', selected[row]) and not PLACEMENT.search(selected[row])
                 mouse(t, 0, row, 4, 'm'); mouse(t, 0, row, 1, 'M'); mouse(t, 0, row, 1, 'm'); t.key(b'\x05')
                 t.key(b'\x1bOR'); with_widget = capture(t, draft, 'BELOW-FIXTURE')
                 words = [plain(s).strip() for s in with_widget]
