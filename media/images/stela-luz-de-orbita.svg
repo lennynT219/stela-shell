@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
+     color="#FEC90A" role="img" aria-labelledby="stela-titulo stela-descripcion" xml:lang="es">
+  <title id="stela-titulo">Stela · Luz de órbita</title>
+  <desc id="stela-descripcion">Stela tiene cinco placas amarillas satinadas que envuelven un núcleo índigo con un bisel suave. La luz acentúa el giro de las placas sin cambiar su silueta ni el rostro sonriente.</desc>
+
+  <defs>
+    <!-- AGY: individual plate directions and a radial well around the face.
+         SS: softer amber stops and short, tapered satin reflections. -->
+    <linearGradient id="orbita-norte" gradientUnits="userSpaceOnUse" x1="108" y1="22" x2="146" y2="80">
+      <stop offset="0%" stop-color="#FFE98A"/><stop offset="46%" stop-color="#FFD63C"/><stop offset="100%" stop-color="#DC9B18"/>
+    </linearGradient>
+    <linearGradient id="orbita-este" gradientUnits="userSpaceOnUse" x1="214" y1="84" x2="166" y2="128">
+      <stop offset="0%" stop-color="#FFDF67"/><stop offset="48%" stop-color="#FFCD23"/><stop offset="100%" stop-color="#DFA118"/>
+    </linearGradient>
+    <linearGradient id="orbita-sureste" gradientUnits="userSpaceOnUse" x1="204" y1="162" x2="146" y2="210">
+      <stop offset="0%" stop-color="#FFD952"/><stop offset="50%" stop-color="#FBC51C"/><stop offset="100%" stop-color="#DC9C1C"/>
+    </linearGradient>
+    <linearGradient id="orbita-suroeste" gradientUnits="userSpaceOnUse" x1="48" y1="208" x2="124" y2="178">
+      <stop offset="0%" stop-color="#FFDC57"/><stop offset="50%" stop-color="#FFCA21"/><stop offset="100%" stop-color="#DF9F18"/>
+    </linearGradient>
+    <linearGradient id="orbita-oeste" gradientUnits="userSpaceOnUse" x1="22" y1="80" x2="80" y2="142">
+      <stop offset="0%" stop-color="#FFEB8C"/><stop offset="46%" stop-color="#FFD641"/><stop offset="100%" stop-color="#E0A51B"/>
+    </linearGradient>
+    <linearGradient id="orbita-pliegue" x1="13%" y1="7%" x2="83%" y2="91%">
+      <stop stop-color="#DFA119"/>
+      <stop offset="1" stop-color="#BD7E15"/>
+    </linearGradient>
+    <radialGradient id="orbita-indigo" gradientUnits="userSpaceOnUse" cx="126.5" cy="133.6" r="78">
+      <stop offset="52%" stop-color="#292363"/><stop offset="74%" stop-color="#534AB1"/><stop offset="100%" stop-color="#30276F"/>
+    </radialGradient>
+    <linearGradient id="orbita-bisel" gradientUnits="userSpaceOnUse" x1="94" y1="98" x2="158" y2="168">
+      <stop offset="0%" stop-color="#786FCC"/><stop offset="50%" stop-color="#48418F"/><stop offset="100%" stop-color="#251F4C"/>
+    </linearGradient>
+    <radialGradient id="orbita-mate" cx="33%" cy="20%" r="94%">
+      <stop stop-color="#383949"/>
+      <stop offset="1" stop-color="#23242F"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Modelo: la expresión superior izquierda de la hoja ilustrada de Stela. -->
+  <g id="stela-cuerpo">
+    <!-- El núcleo pasa por detrás de las cinco placas. La franja azul visible no es un trazo. -->
+    <path id="stela-nucleo" fill="url(#orbita-indigo)" d="M77 76.5
+      Q116 48 161.5 68.5 Q203 92 199 145.5 Q189 193 136.5 204
+      Q91 211 60 163 Q42 117 77 76.5Z"/>
+
+
+    <!-- Las placas no son copias rotadas: mantienen la anchura y la inclinación de cada pala. -->
+    <g id="stela-corona" fill="currentColor">
+      <path id="stela-placa-norte" fill="url(#orbita-norte)" d="M75 107
+        C73.8 78.9 85.6 52 106 32.5 C115.9 24.4 129.6 15.2 143 17
+        C167.9 19.3 165.1 52.2 161.5 68.5 C127.7 61.5 92.4 77.4 75 107Z"/>
+      <path id="stela-placa-este" fill="url(#orbita-este)" d="M127.5 82
+        C142 72.6 159.2 67.9 176 69 C201.7 70.4 236.9 88.5 239 116.5
+        C239.3 136.5 214.5 143.5 199 145.5 C194.7 110.3 162.5 81.8 127.5 82Z"/>
+      <path id="stela-placa-sureste" fill="url(#orbita-sureste)" d="M178 122
+        C195.4 135.6 207.1 157.6 206.5 179 C206.9 200.1 194.9 237.2 170 239.5
+        C151.2 239.8 143.2 217.7 136.5 204 C170.7 193.1 188.2 153.7 178 122Z"/>
+      <path id="stela-placa-suroeste" fill="url(#orbita-suroeste)" d="M157 177
+        C146.4 198.1 128.2 210.6 107 219.5 C86.6 226.9 51.3 233.2 38 210
+        C30.1 191.5 48.3 173.9 60 163 C82.8 191.8 125.9 195.9 157 177Z"/>
+      <path id="stela-placa-oeste" fill="url(#orbita-oeste)" d="M90.5 172
+        C63.6 167.4 41.3 150.7 28.5 129 C18.1 113 9.8 86.1 26 71
+        C40.3 59.3 62.4 69.5 77 76.5 C56.3 106.5 65.3 148 90.5 172Z"/>
+    </g>
+
+    <!-- Cantos interiores: un solo tono de sombra; sin contorno exterior ni destellos. -->
+    <g id="stela-pliegues" fill="url(#orbita-pliegue)" opacity=".78">
+      <path d="M161.5 68.5 C127.7 61.5 92.4 77.4 75 107 C89.6 72.3 126.7 54.5 161.5 68.5Z"/>
+      <path d="M199 145.5 C194.7 110.3 162.5 81.8 127.5 82 C166.2 77.6 200 106.9 199 145.5Z"/>
+      <path d="M136.5 204 C170.7 193.1 188.2 153.7 178 122 C193.7 155.7 176.1 196.4 136.5 204Z"/>
+      <path d="M60 163 C82.8 191.8 125.9 195.9 157 177 C125.3 201.9 80.9 197.1 60 163Z"/>
+      <path d="M77 76.5 C56.3 106.5 65.3 148 90.5 172 C59.4 149.7 50.3 106.6 77 76.5Z"/>
+    </g>
+
+    <!-- Asymmetric satin reflections, drawn just on the curved shoulders of the plates. -->
+    <g id="orbita-reflejos" fill="#FFF0A4">
+      <path d="M84.6 83 C96 58 118.4 34.9 141 29.6 C145 28.6 148.1 28.9 150 30.3
+        C124.1 37.8 102.1 57.4 84.6 83Z" opacity=".78"/>
+      <path d="M157 80.5 C174.7 72.7 202 81.5 218 97
+        C201.9 87.6 176.8 76.9 157 80.5Z" opacity=".56"/>
+      <path d="M25.9 108.6 C24.3 95.6 30.2 82.2 42.9 77.6 C48.4 75.6 54.6 76 59.7 78.6
+        C45.5 76.8 31.6 89.4 25.9 108.6Z" opacity=".84"/>
+      <path d="M184.9 223 C191.8 215.7 196.1 206.2 199 197.9
+        C197.1 210.3 192.6 221 184.9 226Z" opacity=".44"/>
+    </g>
+  </g>
+
+  <g id="stela-rostro">
+    <ellipse id="stela-cara" cx="126.5" cy="133.6" rx="43.6" ry="43.1" fill="url(#orbita-mate)" stroke="url(#orbita-bisel)" stroke-width="1.8"/>
+    <g id="stela-ojos" fill="currentColor">
+      <ellipse cx="108" cy="124" rx="6.5" ry="11.5"/>
+      <ellipse cx="145" cy="124" rx="6.5" ry="11.5"/>
+    </g>
+    <path id="stela-boca" d="M115.6 148.7 C119.3 156.5 133.4 156.9 137.2 148.7"
+          fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
+     color="#FEC90A" role="img" aria-labelledby="stela-titulo stela-descripcion" xml:lang="es">
+  <title id="stela-titulo">Stela · Almendras de Orión (AGY)</title>
+  <desc id="stela-descripcion">Almendras de Orión sobre Zafiro de medianoche, un cielo nocturno inspirado en Cosmoem. Estudio de AGY con las cinco placas y el relieve originales, sin disco facial. Vista inicial: sonrisa.</desc>
+
+  <defs>
+    <!-- Contornos de stela-base.svg. Cada placa se dibuja una sola vez y sirve también de recorte y sombra. -->
+    <path id="stela-nucleo" d="M77 76.5
+      Q116 48 161.5 68.5 Q203 92 199 145.5 Q189 193 136.5 204
+      Q91 211 60 163 Q42 117 77 76.5Z"/>
+    <g id="stela-placas">
+      <path id="stela-placa-norte" d="M75 107
+        C73.8 78.9 85.6 52 106 32.5 C115.9 24.4 129.6 15.2 143 17
+        C167.9 19.3 165.1 52.2 161.5 68.5 C127.7 61.5 92.4 77.4 75 107Z"/>
+      <path id="stela-placa-este" d="M127.5 82
+        C142 72.6 159.2 67.9 176 69 C201.7 70.4 236.9 88.5 239 116.5
+        C239.3 136.5 214.5 143.5 199 145.5 C194.7 110.3 162.5 81.8 127.5 82Z"/>
+      <path id="stela-placa-sureste" d="M178 122
+        C195.4 135.6 207.1 157.6 206.5 179 C206.9 200.1 194.9 237.2 170 239.5
+        C151.2 239.8 143.2 217.7 136.5 204 C170.7 193.1 188.2 153.7 178 122Z"/>
+      <path id="stela-placa-suroeste" d="M157 177
+        C146.4 198.1 128.2 210.6 107 219.5 C86.6 226.9 51.3 233.2 38 210
+        C30.1 191.5 48.3 173.9 60 163 C82.8 191.8 125.9 195.9 157 177Z"/>
+      <path id="stela-placa-oeste" d="M90.5 172
+        C63.6 167.4 41.3 150.7 28.5 129 C18.1 113 9.8 86.1 26 71
+        C40.3 59.3 62.4 69.5 77 76.5 C56.3 106.5 65.3 148 90.5 172Z"/>
+    </g>
+    <clipPath id="c-nucleo"><use href="#stela-nucleo"/></clipPath>
+    <clipPath id="c-norte"><use href="#stela-placa-norte"/></clipPath>
+    <clipPath id="c-este"><use href="#stela-placa-este"/></clipPath>
+    <clipPath id="c-sureste"><use href="#stela-placa-sureste"/></clipPath>
+    <clipPath id="c-suroeste"><use href="#stela-placa-suroeste"/></clipPath>
+    <clipPath id="c-oeste"><use href="#stela-placa-oeste"/></clipPath>
+    <rect id="tinta" width="256" height="256"/>
+    <linearGradient id="noche-cielo" gradientUnits="userSpaceOnUse" x1="72" y1="180" x2="182" y2="76">
+      <stop offset="0" stop-color="#0D1840"/>
+      <stop offset="0.333" stop-color="#132357"/>
+      <stop offset="0.667" stop-color="#182D6B"/>
+      <stop offset="1" stop-color="#101D4A"/>
+    </linearGradient>
+    <filter id="noche-velo-1" x="0" y="0" width="256" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="noche-velo-2" x="0" y="0" width="256" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="7"/></filter>
+    <g id="noche-ojo">
+      <path d="M 0 -7.5 C 4.8 -7.5 7 -3.5 7 1 C 7 5 4.2 6.5 0 6.5 C -4.2 6.5 -7 5 -7 1 C -7 -3.5 -4.8 -7.5 0 -7.5 Z" fill="#FEC90A"/>
+      <path d="M 0 -6 C 3.4 -6 5 -3.2 4.8 -0.5 C 2 -2.2 -2 -2.2 -4.8 -0.5 C -5 -3.2 -3.4 -6 0 -6 Z" fill="#FFF099"/>
+    </g>
+  </defs>
+
+  <g id="stela-cuerpo">
+    <!-- Componer cada pieza antes del recorte evita engrosar el borde al reducirla. -->
+    <g clip-path="url(#c-nucleo)" style="isolation:isolate">
+      <use href="#tinta" fill="url(#noche-cielo)"/>
+      <g id="noche-textura">
+        <path d="M 60 152 C 98 126 138 102 184 80 L 194 114 C 152 136 112 158 70 182 Z" fill="#1658A8" opacity="0.28" filter="url(#noche-velo-1)"/>
+        <path d="M 58 114 C 96 96 132 82 170 70 L 178 96 C 140 110 102 126 66 142 Z" fill="#5C3D8F" opacity="0.22" filter="url(#noche-velo-2)"/>
+        <circle cx="92" cy="96" r="1.4" fill="#F8F8F8" opacity="1"/>
+        <circle cx="127" cy="98" r="1.9" fill="#10A0E0" opacity="1"/>
+        <circle cx="156" cy="100" r="1.1" fill="#C880C8" opacity="1"/>
+        <circle cx="84" cy="134" r="1.3" fill="#10A0E0" opacity="1"/>
+        <circle cx="168" cy="132" r="1.5" fill="#F8F8F8" opacity="1"/>
+        <circle cx="98" cy="166" r="1.7" fill="#10A0E0" opacity="1"/>
+        <circle cx="148" cy="168" r="1.2" fill="#F8F8F8" opacity="1"/>
+      </g>
+      <use href="#stela-placas" x="3.5" y="5" fill="#2B275F"/>
+    </g>
+
+    <!-- Oro en tres valores. El canto queda al sureste; la luz se concentra en las placas altas. -->
+    <g id="stela-corona" fill="#DEA014">
+      <g clip-path="url(#c-norte)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-norte" x="-6" y="-7" fill="currentColor"/>
+        <path fill="#FFE367" d="M68.5 97 C85.5 66 102.5 38 144.5 25 Q151.5 23 157.5 23 L161.5 4 H61.5Z"/>
+      </g>
+      <g clip-path="url(#c-este)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-este" x="-6" y="-8.5" fill="currentColor"/>
+        <path fill="#FFE367" d="M118.5 83 C149.5 75 189.5 70 232.5 102 L242.5 46 H118.5Z"/>
+        <use href="#stela-placa-norte" x="3.5" y="5"/>
+      </g>
+      <g clip-path="url(#c-sureste)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-sureste" x="-7.5" y="-9" fill="currentColor"/>
+        <use href="#stela-placa-este" x="3.5" y="5"/>
+      </g>
+      <g clip-path="url(#c-suroeste)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-suroeste" x="-5" y="-7.5" fill="currentColor"/>
+        <path fill="#FFE367" d="M29.5 208 C40.5 188 54.5 178 71 174.5 L60.5 151 H25.5Z"/>
+        <use href="#stela-placa-oeste" x="3.5" y="5"/>
+      </g>
+      <g clip-path="url(#c-oeste)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-oeste" x="-5" y="-6.5" fill="currentColor"/>
+        <path fill="#FFE367" d="M22.5 131 C21.5 107 27.5 87 42.5 78 C53.5 71 65.5 71 77.5 74 L81.5 52 H7.5 V134Z"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Dos lecturas de la misma expresión: la comparación solo alterna stela-boca. -->
+  <g id="stela-rostro">
+    <g id="stela-ojos">
+      <use href="#noche-ojo" transform="translate(109 126)"/>
+      <use href="#noche-ojo" transform="translate(144 126)"/>
+    </g>
+    <path id="stela-boca" transform="translate(126.5 148)" d="M -7.5 -1.5 C -4 3.5 4 3.5 7.5 -1.5" fill="none" stroke="#FEC90A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
