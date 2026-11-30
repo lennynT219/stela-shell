@@ -1,45 +1,70 @@
-import type { ExtensionAPI, ExtensionContext, ToolExecutionStartEvent } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, MessageUpdateEvent, ToolExecutionStartEvent } from "@earendil-works/pi-coding-agent";
 import { known, type Tool } from "../blocks/families.ts";
 
 type CallEvent = Pick<ToolExecutionStartEvent, "toolCallId" | "toolName" | "parentToolCallId">;
-type Call = { id: string; name: string; parent?: Call; children: Set<Call> };
+type Reply = Extract<MessageUpdateEvent["message"], { role: "assistant" }>;
 
-/** Live presentation only. Order is Pi's start order; IDs are opaque. Never retain inputs or results. */
+/** Live presentation only. Track card IDs and output positions, not arguments, reasoning or replies. */
 export class ToolFaces {
-  private readonly live = new Map<string, Call>();
-  private readonly roots = new Set<Call>();
+  private readonly cards = new Map<string, string>();
+  private readonly output = new Set<number>();
+  private streaming = false;
+  visible: Tool | undefined;
   working = false;
 
-  get visible(): Tool | undefined {
-    let call = this.roots.values().next().value;
-    while (call?.name === "codemode" && call.children.size) call = call.children.values().next().value;
-    return call && known(call.name) ? call.name : undefined;
+  begin(reply: Reply) {
+    this.streaming = true;
+    this.output.clear();
+    this.observeOutput(reply);
   }
 
-  start({ toolCallId: id, toolName: name, parentToolCallId }: CallEvent) {
-    if (this.live.has(id)) return;
-    const parent = parentToolCallId === undefined ? undefined : this.live.get(parentToolCallId);
-    // Never promote an orphan or a call made by some other extension to an independent root.
-    if (parentToolCallId !== undefined && parent?.name !== "codemode") return;
-    const call: Call = { id, name, parent, children: new Set() };
-    this.live.set(id, call);
-    (parent?.children ?? this.roots).add(call);
-  }
-
-  end({ toolCallId: id, toolName, parentToolCallId }: CallEvent) {
-    const call = this.live.get(id);
-    if (!call || call.name !== toolName || call.parent?.id !== parentToolCallId) return;
-    (call.parent?.children ?? this.roots).delete(call);
-    // A cancelled parent may finish before its children. Late completions cannot resurrect it.
-    const pending = [call];
-    while (pending.length) {
-      const next = pending.pop()!;
-      this.live.delete(next.id);
-      for (const child of next.children) pending.push(child);
+  update(reply: Reply, update: MessageUpdateEvent["assistantMessageEvent"]) {
+    if (!this.streaming) return;
+    this.observeOutput(reply);
+    if (update.type === "thinking_start" ||
+        ((update.type === "thinking_delta" || update.type === "text_delta") && update.delta.trim())) {
+      this.visible = undefined;
+    }
+    // Pi adds pending cards from this same snapshot, in content order. Later deltas of
+    // those cards and their execution events must not displace a newer card.
+    for (const block of reply.content) {
+      if (block.type === "toolCall") this.start({ toolCallId: block.id, toolName: block.name });
     }
   }
 
-  clear() { this.live.clear(); this.roots.clear(); this.working = false; }
+  finish(reply: Reply) {
+    if (this.streaming) this.observeOutput(reply);
+    this.streaming = false;
+    this.output.clear();
+    if (reply.stopReason === "aborted" || reply.stopReason === "error") this.cards.clear();
+  }
+
+  private observeOutput(reply: Reply) {
+    for (const [i, block] of reply.content.entries()) {
+      if (this.output.has(i)) continue;
+      if ((block.type === "text" && block.text.trim()) || (block.type === "thinking" && block.thinking.trim())) {
+        this.output.add(i);
+        this.visible = undefined;
+      }
+    }
+  }
+
+  start({ toolCallId: id, toolName: name, parentToolCallId }: CallEvent) {
+    // Codemode represents its own card; nested calls never add an independent card.
+    if (parentToolCallId !== undefined || this.cards.has(id)) return;
+    this.cards.set(id, name);
+    this.visible = known(name) ? name : undefined;
+  }
+
+  end({ toolCallId: id, toolName: name, parentToolCallId }: CallEvent) {
+    if (parentToolCallId === undefined && this.cards.get(id) === name) this.cards.delete(id);
+    // A result updates an existing card. Keep its face until new content takes over.
+  }
+
+  clear() {
+    this.cards.clear(); this.output.clear(); this.streaming = false;
+    this.visible = undefined; this.working = false;
+  }
 }
 
 /** Mount only for SS's graphical editor. Nothing is reconstructed from old transcript or tool cards. */
@@ -54,6 +79,19 @@ export function observeToolFaces(pi: ExtensionAPI) {
     if (reset) m.hooks.reset?.();
     if (m.faces.visible !== before || m.faces.working !== working || reset) m.repaint();
   };
+  pi.on("message_start", (e, ctx) => {
+    const reply = e.message;
+    if (reply.role === "assistant") change(ctx, faces => faces.begin(reply));
+  });
+  pi.on("message_update", (e, ctx) => {
+    const reply = e.message;
+    if (reply.role === "assistant") change(ctx, faces => faces.update(reply, e.assistantMessageEvent));
+  });
+  pi.on("message_end", (e, ctx) => {
+    const reply = e.message;
+    if (reply.role === "assistant") change(ctx, faces => faces.finish(reply));
+  });
+  // Pi also creates a card at execution start if no streaming update introduced it.
   pi.on("tool_execution_start", (e, ctx) => change(ctx, faces => faces.start(e)));
   pi.on("tool_execution_end", (e, ctx) => change(ctx, faces => faces.end(e)));
   pi.on("agent_start", (_e, ctx) => change(ctx, faces => { faces.working = true; }));
