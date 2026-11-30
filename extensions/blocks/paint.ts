@@ -1,7 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Color, Component } from "@earendil-works/pi-tui";
 import { FAMILIES, type Line } from "./families.ts";
-import { cardPalette, type ColorTools } from "./palette.ts";
+import { cardPalette, cardSurface, surfaceBackground, surfaceTitle, type CardSurface, type ColorTools } from "./palette.ts";
 
 export interface Drawing extends ColorTools {
   visibleWidth(text: string): number;
@@ -23,11 +23,12 @@ const brief = new Map(Object.entries({
 }));
 
 /** Folded content has two lines per card or one per group member. Only expansion can wrap. */
-export function paint(draw: Drawing, theme: Theme, row: Line, width: number, pad = 0, layout: CardLayout = "individual", expanded = false): string[] {
+export function paint(draw: Drawing, theme: Theme, row: Line, width: number, pad = 0, layout: CardLayout = "individual", expanded = false,
+  surface: CardSurface = cardSurface(row.family,layout === "group")): string[] {
   if (width < 1) return [];
   const palette = cardPalette(theme,draw);
-  const { fg } = palette.families[row.family], [icon] = FAMILIES[row.family];
-  const bg = palette.families[layout === "group" ? "code" : row.family].bg;
+  const fg = surfaceTitle(palette,surface,row.family), [icon] = FAMILIES[row.family];
+  const bg = surfaceBackground(palette,surface), detail = palette.details[surface];
   const inset = " ".repeat(Math.min(4, Math.max(0,pad), Math.floor(width/12)));
   const room = width - inset.length, size = draw.visibleWidth;
   const clip = (s: string, n: number) => n > 0 ? draw.truncateToWidth(s,n,"…") : "";
@@ -43,8 +44,8 @@ export function paint(draw: Drawing, theme: Theme, row: Line, width: number, pad
   const statusInk = row.level === "error" ? palette.error : row.level === "warn" ? palette.warning : palette.text;
   const compose = (heading: string, subject: string, status: string) => [
     heading && theme.style(heading,{ fg, bold: true }),
-    subject && theme.style((heading ? join : "") + subject,{ fg: palette.text }),
-    status && ((heading || subject ? theme.style(SEP,{ fg: palette.text }) : "") + theme.style(status,{ fg: statusInk })),
+    subject && theme.style((heading ? join : "") + subject,{ fg: detail }),
+    status && ((heading || subject ? theme.style(SEP,{ fg: detail }) : "") + theme.style(status,{ fg: statusInk })),
   ].join("");
   const single = layout === "individual";
   const heading = single ? "" : title;
@@ -90,8 +91,10 @@ export function padCard(theme: Theme, bg: Color, width: number, lines: string[])
 export function paintCard(draw: Drawing, theme: Theme, rows: readonly Line[], width: number, pad: number,
   layout: CardLayout = "individual", expanded = false): string[] {
   if (width < 1 || !rows.length) return [];
-  const bg = cardPalette(theme,draw).families[layout === "group" ? "code" : rows[0].family].bg;
-  return padCard(theme,bg,width,rows.flatMap(row => paint(draw,theme,row,width,pad,layout,expanded)));
+  // A batch uses the parent surface even when its children have different title colors.
+  const surface = cardSurface(rows[0].family,layout === "group");
+  const bg = surfaceBackground(cardPalette(theme,draw),surface);
+  return padCard(theme,bg,width,rows.flatMap(row => paint(draw,theme,row,width,pad,layout,expanded,surface)));
 }
 
 export const lineBlock = (draw: Drawing, theme: Theme, row: Line, pad = 0, expanded = false): Component => ({ render: w => paintCard(draw,theme,[row],w,pad,"individual",expanded), invalidate() {} });

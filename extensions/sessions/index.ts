@@ -251,11 +251,14 @@ export function registerSessions(pi: ExtensionAPI, dependencies: Dependencies): 
 
 export default async function sessions(pi: ExtensionAPI): Promise<void> {
   if (process.env.STELA_SUBAGENT_CHILD) return;
-  const { getAgentDir, readStoredCredential, CustomEditor, ExtensionSelectorComponent, ExtensionInputComponent, ExtensionEditorComponent, highlightCode, getLanguageFromPath } = await import("@earendil-works/pi-coding-agent");
+  const host = await import("@earendil-works/pi-coding-agent");
+  const { getAgentDir, readStoredCredential, CustomEditor, ExtensionSelectorComponent, ExtensionInputComponent, ExtensionEditorComponent, highlightCode, getLanguageFromPath } = host;
   const drawing = await import("@earendil-works/pi-tui");
   const { HStack, Text, truncateToWidth } = drawing;
   const { registerBlocks, familyMessage } = await import("../blocks/index.ts");
   registerBlocks(pi,{ ...drawing, highlightCode, getLanguageFromPath });
+  const { registerChatColors } = await import("./chat-colors.ts");
+  registerChatColors(pi, host, drawing);
   registerWriteScope(pi, getAgentDir);
   const caption = registerUsageFooter(pi, truncateToWidth, registerSpeed(pi, readStoredCredential));
   registerCommandSearch(pi);

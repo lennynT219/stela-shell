@@ -3,10 +3,10 @@ import type { Component } from "@earendil-works/pi-tui";
 import { FAMILIES, field, short, type Family, type Line, type Tool } from "./families.ts";
 import type { BatchLine } from "./batches.ts";
 import { literal, padCard, type Drawing } from "./paint.ts";
-import { cardPalette } from "./palette.ts";
+import { cardPalette, cardSurface, surfaceBackground, surfaceTitle, type CardSurface } from "./palette.ts";
 import { NO_CODEMODE_DETAIL } from "./summary.ts";
 
-interface Band { text: string; role?: "title" | "label" | "warn" | "error" | "added"; family?: Family; tail?: string; inset?: boolean; language?: string }
+interface Band { text: string; role?: "title" | "label" | "status" | "warn" | "error" | "added"; family?: Family; tail?: string; inset?: boolean; language?: string }
 interface DisplayResult { content: readonly { type: string; text?: string }[]; details?: unknown }
 const safe = (s: string) => literal(s.replace(/\r\n/g,"\n")).replace(/\t/g,"   ");
 const duration = (ms: unknown) => typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms/1000).toFixed(1)} s`) : "";
@@ -39,22 +39,23 @@ function readableJSON(line: string): string {
 /** One surface owns every text cell, including wrapped continuations and trailing padding. Pi draws actual
  * image attachments separately. No tool, file lookup, permission prompt or timer belongs in this component. */
 function sheet(draw: Drawing, theme: Theme, family: Family, pad: number, grouped: () => boolean, bands: Band[]): Component {
-  let cache: { width: number; fill: Family; colors: Theme["colors"]; lines: string[] } | undefined;
+  let cache: { width: number; fill: CardSurface; colors: Theme["colors"]; lines: string[] } | undefined;
   return { invalidate() { cache=undefined; }, render(width) {
     if (width < 1) return [];
-    const fill = grouped() ? "code" : family, colors = theme.colors;
+    const fill = cardSurface(family,grouped()), colors = theme.colors;
     if (cache && cache.width === width && cache.fill === fill && cache.colors === colors) return cache.lines;
-    const p=cardPalette(theme,draw), bg=p.families[fill].bg, lines: string[]=[];
+    const p=cardPalette(theme,draw), bg=surfaceBackground(p,fill), detail=p.details[fill], lines: string[]=[];
     for (const band of bands) {
       const margin=Math.min(4,Math.max(0,pad),Math.floor(width/12));
       const n=margin+(band.inset ? Math.min(2,Math.floor((width-margin)/8)) : 0);
       const room=width-n, inset=" ".repeat(n);
-      const ink = band.role === "error" ? p.error : band.role === "warn" ? p.warning : band.role === "added" ? p.families.sessions.fg : band.family ? p.families[band.family].fg : p.text;
+      const ink = band.role === "error" ? p.error : band.role === "warn" ? p.warning : band.role === "added" ? p.added
+        : band.role === "status" ? p.text : band.family ? surfaceTitle(p,fill,band.family) : detail;
       const clean=safe(band.text);
       const content=band.language && draw.highlightCode ? draw.highlightCode(clean,band.language) : clean.split("\n");
       for (const s of content) {
         const main=theme.style(s,{fg:ink,bold:band.role === "title" || band.role === "label"});
-        const styled=main+(band.tail?theme.style(" · "+safe(band.tail),{fg:p.text}):"");
+        const styled=main+(band.tail?theme.style(" · "+safe(band.tail),{fg:detail}):"");
         const wrapped=draw.visibleWidth(styled)<=room ? [styled] : draw.wrapTextWithAnsi(styled,room);
         for (const line of wrapped) {
           // Any SGR here is from Pi's formatter, never from the payload. A syntax reset must not clear the panel.
@@ -77,7 +78,7 @@ function heading(row: Line, identity?: string, suffix?: string): Band {
 }
 function status(bands: Band[], row: Line, subject: string, notice=row.notice) {
   const text=joined([subject,[flag(row),notice].filter(Boolean).join(" ")]);
-  if (text) bands.push({text,role:row.level === "error" || row.level === "warn" ? row.level : undefined});
+  if (text) bands.push({text,role:row.level === "error" || row.level === "warn" ? row.level : notice ? "status" : undefined});
 }
 function input(bands: Band[], name: Tool, args: Record<string,unknown>, draw: Drawing) {
   const key = name === "bash" ? "command" : name === "codemode" ? "code" : name === "write" ? "content" : undefined;

@@ -13,7 +13,7 @@ For a new development session, consult the host-selected Brain Memory for curren
 | `extensions/method/assets/method.md` | FARO's agent-facing instructions, in English. |
 | `extensions/method/index.ts` | Loads FARO, appends it to the incoming system prompt, and provides lifecycle-based reminders to consult the selected Brain Memory, without file fallback or automatic import. |
 | `extensions/presentation.ts` | Short Spanish headings for the standalone extensions. |
-| `extensions/blocks/` | TUI tool cards, loaded by the primary Sessions entry: family tints in the tone of Pi's native panels, two lines for a single action, one per action in a muted yellow group, family-colored titles and a single same-color card for expanded input and output (`Ctrl+O`). See [tool rows and Codemode](extensions/sessions/README.md#compact-tool-rows). |
+| `extensions/blocks/` | TUI tool cards, loaded by the primary Sessions entry: Stela’s blue and purple family fills in light and dark, two lines for a single action, separate backgrounds for Codemode and grouped reads, family-colored titles and a single same-color card for expanded input and output (`Ctrl+O`). See [tool rows and Codemode](extensions/sessions/README.md#compact-tool-rows). |
 | `extensions/subagents/index.ts` | Registers delegation/cancellation, child read restrictions and session-bound result delivery. |
 | `extensions/subagents/runner.ts` | Shared child protocol, bounded JSON parsing, deadlines and result handling. |
 | `extensions/subagents/processes.ts` | Platform-specific launch and cancellation: POSIX supervision or the Windows Job controller. |

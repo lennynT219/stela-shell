@@ -1,9 +1,9 @@
 /** Presentation vocabulary only. No tool registration, routing, permission or outcome is inferred from a color. */
 export const FAMILIES = {
-  // Icon and OKHSL hue only. Pi's active theme supplies the strength of the panels and lettering.
-  memory: ["🧠", 295], knowledge: ["📚", 232], web: ["🌐", 202], sessions: ["💬", 158],
-  tasks: ["🧩", 52], images: ["🖼", 337], files: ["📄", 235], terminal: [">_", 126],
-  code: ["</>", 96], other: ["", 229],
+  // Icon and the hue of this family's blue or purple ink.
+  memory: ["🧠", 300], knowledge: ["📚", 279], web: ["🌐", 231], sessions: ["💬", 245.7],
+  tasks: ["🧩", 291], images: ["🖼", 328], files: ["📄", 254], terminal: [">_", 316.5],
+  code: ["</>", 261], other: ["", 237],
 } as const;
 export type Family = keyof typeof FAMILIES;
 export const TOOLS = {
