@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext, MessageRenderer, ToolDefinition, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { Batches, batchLines, type BatchLine } from "./batches.ts";
+import { registerCardIcons } from "./card-icons.ts";
 import { expandedTool, expandedMessage } from "./expanded.ts";
 import { field, foldable, known, short, type Line, type Tool } from "./families.ts";
 import { ReadGroups } from "./groups.ts";
@@ -70,6 +71,7 @@ function toolView(name: Tool, draw: Drawing, groups: ReadGroups, batches: Batche
 export function registerBlocks(pi: ExtensionAPI, draw: Drawing) {
   if (!pi.registerToolRenderer) return;
   const groups = new ReadGroups(), batches = new Batches();
+  const drawing = { ...draw, cardIcon: registerCardIcons(pi,draw) };
   let owner: ExtensionContext["sessionManager"] | undefined, session = "";
   const owns = (ctx: ExtensionContext) => owner === ctx.sessionManager && session === ctx.sessionManager.getSessionId();
   const reset = () => { groups.reset(); batches.reset(); owner = undefined; session = ""; };
@@ -90,7 +92,7 @@ export function registerBlocks(pi: ExtensionAPI, draw: Drawing) {
     // structuredContent, the error flag, a child's result, the native call record or permission evidence.
     if (facts.length && Array.isArray(field(e.details).calls)) return { details: { ...field(e.details), ssBlocks: { v: 1, facts } } };
   });
-  pi.registerToolRenderer((name,next) => known(name) ? toolView(name,draw,groups,batches) : next());
+  pi.registerToolRenderer((name,next) => known(name) ? toolView(name,drawing,groups,batches) : next());
 }
 
 /** Incoming events are not extra tool calls. Keep the protocol text, IDs and details for expansion only. */

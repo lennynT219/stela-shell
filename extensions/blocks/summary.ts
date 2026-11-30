@@ -6,13 +6,14 @@ const host = (s: unknown) => { try { return new URL(String(s)).hostname; } catch
 const human = (s: unknown) => typeof s === "string" && !/^(?:[a-f\d]{32}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/iu.test(s.trim()) ? short(s) : "";
 export const peerName = (s: unknown) => human(s) || (s === "" ? "sesión sin nombre" : "nombre no disponible");
 export function action(name: string, args: unknown): Line {
-  const [family, verb] = known(name) ? TOOLS[name] : ["other" as const, short(name, 64) || "Llamada"];
+  const tool = known(name) ? name : undefined;
+  const [family, verb] = tool ? TOOLS[tool] : ["other" as const, short(name, 64) || "Llamada"];
   const a = field(args);
   const subject = family === "files" ? short(a.path) : family === "terminal" ? short(a.command) :
     name === "ss_web_search" ? short(a.query, 90) : name === "ss_web_read" ? short(host(a.url)) :
     name === "ss_knowledge_create" ? short(a.title) : name === "ss_tasks_delegate" ? short(a.label) :
     name === "ss_sessions_send" ? "→ nombre no disponible" : "";
-  return { family, verb, subject, level: "ok", notice: "" };
+  return { family, verb, subject, level: "ok", notice: "", tool };
 }
 const labels: Record<string, string> = {
   conflict: "Conflicto", denied: "Permiso denegado", invalid: "Datos no válidos", unavailable: "No disponible",

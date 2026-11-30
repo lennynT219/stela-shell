@@ -2,7 +2,7 @@
 export const FAMILIES = {
   // Icon and the hue of this family's blue or purple ink.
   memory: ["🧠", 300], knowledge: ["📚", 279], web: ["🌐", 231], sessions: ["💬", 245.7],
-  tasks: ["🧩", 291], images: ["🖼", 328], files: ["📄", 254], terminal: [">_", 316.5],
+  tasks: ["🧩", 291], images: ["🖼️", 328], files: ["📄", 254], terminal: [">_", 316.5],
   code: ["</>", 261], other: ["", 237],
 } as const;
 export type Family = keyof typeof FAMILIES;
@@ -22,7 +22,7 @@ export type Tool = keyof typeof TOOLS;
 export const known = (s: unknown): s is Tool => typeof s === "string" && Object.hasOwn(TOOLS, s);
 export const foldable = (s: string) => s === "read" || s === "ss_web_read" || s === "ss_web_search";
 export type Level = "ok" | "pending" | "warn" | "error";
-export interface Line { family: Family; verb: string; subject: string; level: Level; notice: string }
+export interface Line { family: Family; verb: string; subject: string; level: Level; notice: string; tool?: Tool }
 
 /** User-provided names, paths and terminal output are text, never terminal sequences or line breaks. */
 export function short(v: unknown, max = 160): string {

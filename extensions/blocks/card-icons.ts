@@ -1,0 +1,148 @@
+import { randomBytes } from "node:crypto";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Color, TUI } from "@earendil-works/pi-tui";
+import { FAMILIES, TOOLS, type Tool } from "./families.ts";
+import { CARD_ICON_MASKS, CARD_ICON_SIZE } from "./card-icon-art.ts";
+import type { Drawing } from "./paint.ts";
+
+type Art = keyof typeof CARD_ICON_MASKS;
+const isArt = (s: string): s is Art => Object.hasOwn(CARD_ICON_MASKS,s);
+const { widthPx: WIDTH, heightPx: HEIGHT } = CARD_ICON_SIZE;
+const COLUMNS = 2, ROWS = 1;
+const SETTINGS_KEY = "stela-card-icons";
+
+function chunk(type: string, data: Buffer) {
+  const out = Buffer.alloc(data.length + 12);
+  out.writeUInt32BE(data.length); out.write(type,4,4,"ascii"); data.copy(out,8);
+  out.writeUInt32BE(crc32(out.subarray(4,-4)),out.length-4);
+  return out;
+}
+const SIGNATURE = Buffer.from([137,80,78,71,13,10,26,10]);
+const END = chunk("IEND",Buffer.alloc(0));
+const header = Buffer.alloc(13);
+header.writeUInt32BE(WIDTH); header.writeUInt32BE(HEIGHT,4); header[8]=8; header[9]=6;
+const HEADER = chunk("IHDR",header);
+
+/** Fixed-size, checked-in coverage only. Tool content cannot supply art, paths, or terminal sequences. */
+function tint(name: Art, rgb: string): string {
+  const alpha = inflateSync(Buffer.from(CARD_ICON_MASKS[name],"base64"),{maxOutputLength:WIDTH*HEIGHT});
+  const [r,g,b] = Buffer.from(rgb,"hex");
+  const stride = WIDTH*4+1, pixels = Buffer.alloc(stride*HEIGHT);
+  for (let y=0; y<HEIGHT; y++) for (let x=0; x<WIDTH; x++) {
+    const p = y*stride+1+x*4;
+    pixels[p]=r; pixels[p+1]=g; pixels[p+2]=b; pixels[p+3]=alpha[y*WIDTH+x];
+  }
+  return Buffer.concat([SIGNATURE,HEADER,chunk("IDAT",deflateSync(pixels)),END]).toString("base64");
+}
+
+// Pi 1.7's fullscreen viewport calls this final normalization step AFTER layout, overlays, search,
+// selection and cursor extraction, but BEFORE frame diffing and Kitty placement management.
+// An image emitted by a card component would instead make the whole title row non-text to Pi.
+type FullscreenFrame = TUI & {
+  altScreenActive: boolean;
+  imageProtocol: string | null;
+  activeSearch?: unknown;
+  hasActiveSelection(): boolean;
+  getScreenLines(): string[];
+  applyLineResets(lines: string[]): string[];
+};
+const fullscreen = (value: unknown): value is FullscreenFrame => {
+  const t = value as Partial<FullscreenFrame> | undefined;
+  return t?.mode === "fullscreen" && typeof t.altScreenActive === "boolean" &&
+    typeof t.getScreenLines === "function" && typeof t.hasActiveSelection === "function" &&
+    typeof t.applyLineResets === "function" && typeof t.hasOverlay === "function";
+};
+
+export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["cardIcon"] {
+  const { allocateImageId, renderImage, getCellDimensions, getCapabilities } = draw;
+  if (!allocateImageId || !renderImage || !getCellDimensions || !getCapabilities || process.env.NO_COLOR || process.env.TERM === "dumb") return;
+  const prefix = `\x1b_ss-card:${randomBytes(8).toString("hex")}:`;
+  const marker = new RegExp(`${prefix}([a-z_]+):([0-9a-f]{6})\\x07`,"u");
+  const markers = new RegExp(marker.source,"gu");
+  const pngs = new Map<string,string>();
+  let reference: TUI | undefined, host: FullscreenFrame | undefined, detach: (() => void) | undefined;
+
+  const connect = (ref: TUI) => {
+    // Pi's interactive facade retains its identity on a mode switch and forwards valueOf() to
+    // the current renderer. Direct TUI instances return themselves. Never patch a prototype.
+    const renderer: unknown = ref.valueOf();
+    if (host && renderer === host) return;
+    detach?.();
+    if (!fullscreen(renderer) || getCapabilities().images !== "kitty") return;
+    const original = renderer.applyLineResets;
+    const own = Object.getOwnPropertyDescriptor(renderer,"applyLineResets");
+    if ((!own && !Object.isExtensible(renderer)) || (own && !(own.configurable && own.writable))) return;
+    const placed: Array<{ key: string; sequence: string } | undefined> = [];
+    function frame(this: FullscreenFrame, lines: string[]) {
+      const text = original.call(this,lines);
+      if (!text.some(line => line.includes(prefix))) return text;
+      // The stop/export pass has no active alternate screen. Regular mode keeps native text scrollback.
+      const graphics = this.altScreenActive && this.imageProtocol === "kitty" && getCapabilities!().images === "kitty" &&
+        pi.getSettings().terminal?.showImages !== false && !this.hasOverlay() && !this.activeSearch && !this.hasActiveSelection();
+      if (!graphics) return text.map(line => line.includes(prefix) ? line.replace(markers,"") : line);
+      const { widthPx, heightPx } = getCellDimensions!(), width = this.terminal.columns;
+      // At most one retained image per viewport row, even after scrolling long histories.
+      placed.length=text.length;
+      return text.map((line,y) => {
+        if (!line.includes(prefix)) return line;
+        const match = marker.exec(line);
+        const name = match?.[1];
+        if (!match || !name || !isArt(name) || line.includes("\x1b_G") || line.includes("\x1b]1337;File=")) return line.replace(markers,"");
+        const rgb = match[2], [family,verb] = TOOLS[name];
+        const icon = FAMILIES[family][0], before = line.slice(0,match.index), tail = line.slice(match.index+match[0].length);
+        const plain = before+tail;
+        // Clipping and composition can remove part of a label. In that case keep the original text.
+        if (tail.includes(prefix) || !tail.startsWith(`${icon} ${verb}`) || draw.visibleWidth(icon) !== COLUMNS ||
+            draw.visibleWidth(plain) > width) return plain.replace(markers,"");
+        const column = draw.visibleWidth(before)+1;
+        const identity = `${name}:${rgb}`, key = `${identity}:${widthPx}:${heightPx}`;
+        let stamp = placed[y];
+        if (stamp?.key !== key) {
+          let png = pngs.get(identity);
+          if (!png) {
+            png=tint(name,rgb);
+            if (pngs.size >= 128) pngs.delete(pngs.keys().next().value!);
+            pngs.set(identity,png);
+          }
+          // Distinct IDs for repeated tools on different visible rows. Pi owns cleanup/caching.
+          const graphic = renderImage!(png,CARD_ICON_SIZE,{maxWidthCells:COLUMNS,maxHeightCells:ROWS,moveCursor:false,imageId:allocateImageId!()});
+          if (graphic?.columns !== COLUMNS || graphic.rows !== ROWS) return plain;
+          stamp = { key,sequence:graphic.sequence };
+        }
+        placed[y]=stamp;
+        // Write the card fill across those cells first; clients that store pixels in the text grid
+        // would otherwise erase the stamp. The original space after the glyph is the blank separator.
+        return `${before}  ${tail.slice(icon.length)}\x1b[${column}G${stamp.sequence}`;
+      });
+    }
+    renderer.applyLineResets = frame;
+    host=renderer;
+    detach=() => {
+      detach=undefined; host=undefined;
+      if (renderer.applyLineResets === frame) {
+        if (own) Object.defineProperty(renderer,"applyLineResets",own);
+        else Reflect.deleteProperty(renderer,"applyLineResets");
+      }
+      // Drop component caches that may still contain our invisible annotations.
+      renderer.invalidate();
+    };
+  };
+
+  const stop = () => { reference=undefined; detach?.(); };
+  pi.on("session_start",(_e,ctx) => {
+    if (ctx.mode !== "tui") return;
+    ctx.ui.setWidget(SETTINGS_KEY,tui => {
+      reference=tui; connect(tui);
+      return { render() { if (reference === tui) connect(tui); return []; }, invalidate() {}, dispose:stop };
+    },{placement:"belowEditor"});
+  });
+  pi.on("session_shutdown",stop);
+  return (name: Tool, fallback: string, ink: Color) => {
+    if (!reference || reference.mode !== "fullscreen" || !isArt(name)) return fallback;
+    connect(reference);
+    if (!host) return fallback;
+    const {r,g,b}=draw.colorToRgb(ink); // Indexed themes use the same reference xterm RGB as Pi.
+    return `${prefix}${name}:${Buffer.from([r,g,b]).toString("hex")}\x07${fallback}`;
+  };
+}

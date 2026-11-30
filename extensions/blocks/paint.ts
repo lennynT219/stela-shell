@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Color, Component } from "@earendil-works/pi-tui";
-import { FAMILIES, type Line } from "./families.ts";
+import { FAMILIES, type Family, type Line, type Tool } from "./families.ts";
 import { cardPalette, cardSurface, surfaceBackground, surfaceTitle, type CardSurface, type ColorTools } from "./palette.ts";
 
 export interface Drawing extends ColorTools {
@@ -8,10 +8,18 @@ export interface Drawing extends ColorTools {
   truncateToWidth(text: string, width: number, ellipsis?: string): string;
   wrapTextWithAnsi(text: string, width: number): string[];
   getCapabilities?(): { images: string | null };
+  allocateImageId?: typeof import("@earendil-works/pi-tui").allocateImageId;
+  getCellDimensions?: typeof import("@earendil-works/pi-tui").getCellDimensions;
+  renderImage?: typeof import("@earendil-works/pi-tui").renderImage;
+  cardIcon?(tool: Tool, fallback: string, ink: Color): string;
   highlightCode?(code: string, language?: string): string[];
   getLanguageFromPath?(path: string): string | undefined;
 }
 export const empty: Component = { render: () => [], invalidate() {} };
+export function titleIcon(draw: Drawing, family: Family, tool: Tool | undefined, ink: Color) {
+  const fallback = FAMILIES[family][0];
+  return tool && draw.cardIcon ? draw.cardIcon(tool,fallback,ink) : fallback;
+}
 export type CardLayout = "individual" | "group";
 const SEP = " · ";
 // Short forms of display labels only. Never truncate an outcome into its opposite (e.g. “Guardada” alone).
@@ -27,7 +35,7 @@ export function paint(draw: Drawing, theme: Theme, row: Line, width: number, pad
   surface: CardSurface = cardSurface(row.family,layout === "group")): string[] {
   if (width < 1) return [];
   const palette = cardPalette(theme,draw);
-  const fg = surfaceTitle(palette,surface,row.family), [icon] = FAMILIES[row.family];
+  const fg = surfaceTitle(palette,surface,row.family), icon = titleIcon(draw,row.family,row.tool,fg);
   const bg = surfaceBackground(palette,surface), detail = palette.details[surface];
   const inset = " ".repeat(Math.min(4, Math.max(0,pad), Math.floor(width/12)));
   const room = width - inset.length, size = draw.visibleWidth;

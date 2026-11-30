@@ -1,18 +1,17 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
-import { FAMILIES, field, short, type Family, type Line, type Tool } from "./families.ts";
+import { field, short, type Family, type Line, type Tool } from "./families.ts";
 import type { BatchLine } from "./batches.ts";
-import { literal, padCard, type Drawing } from "./paint.ts";
+import { literal, padCard, titleIcon, type Drawing } from "./paint.ts";
 import { cardPalette, cardSurface, surfaceBackground, surfaceTitle, type CardSurface } from "./palette.ts";
 import { NO_CODEMODE_DETAIL } from "./summary.ts";
 
-interface Band { text: string; role?: "title" | "label" | "status" | "warn" | "error" | "added"; family?: Family; tail?: string; inset?: boolean; language?: string }
+interface Band { text: string; role?: "title" | "label" | "status" | "warn" | "error" | "added"; family?: Family; tool?: Tool; tail?: string; inset?: boolean; language?: string }
 interface DisplayResult { content: readonly { type: string; text?: string }[]; details?: unknown }
 const safe = (s: string) => literal(s.replace(/\r\n/g,"\n")).replace(/\t/g,"   ");
 const duration = (ms: unknown) => typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms/1000).toFixed(1)} s`) : "";
 const price = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 0 ? `$${n >= .01 ? n.toFixed(2) : n.toPrecision(2)}` : "";
 const joined = (parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
-const title = (r: Line) => [FAMILIES[r.family][0],r.verb].filter(Boolean).join(" ");
 const flag = (r: Line) => r.level === "error" ? "✗" : r.level === "warn" ? "!" : r.level === "pending" ? "…" : "";
 
 /** Human view of canonical JSON from a structured tool, not a new result. Leave source code, clipped JSON,
@@ -51,7 +50,8 @@ function sheet(draw: Drawing, theme: Theme, family: Family, pad: number, grouped
       const room=width-n, inset=" ".repeat(n);
       const ink = band.role === "error" ? p.error : band.role === "warn" ? p.warning : band.role === "added" ? p.added
         : band.role === "status" ? p.text : band.family ? surfaceTitle(p,fill,band.family) : detail;
-      const clean=safe(band.text);
+      const clean=band.role === "title" && band.family
+        ? [titleIcon(draw,band.family,band.tool,ink),safe(band.text)].filter(Boolean).join(" ") : safe(band.text);
       const content=band.language && draw.highlightCode ? draw.highlightCode(clean,band.language) : clean.split("\n");
       for (const s of content) {
         const main=theme.style(s,{fg:ink,bold:band.role === "title" || band.role === "label"});
@@ -74,7 +74,7 @@ function section(bands: Band[], label: string, value: string, extra: Partial<Ban
 }
 function heading(row: Line, identity?: string, suffix?: string): Band {
   const same = row.verb === identity || (row.verb === "Codemode" && identity === "codemode");
-  return {text:title(row),role:"title",family:row.family,tail:joined([same ? "" : identity,suffix])};
+  return {text:row.verb,role:"title",family:row.family,tool:row.tool,tail:joined([same ? "" : identity,suffix])};
 }
 function status(bands: Band[], row: Line, subject: string, notice=row.notice) {
   const text=joined([subject,[flag(row),notice].filter(Boolean).join(" ")]);
