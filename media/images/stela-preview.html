@@ -2,7 +2,7 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stela · Reposo y despertar</title>
+<title>Stela · Vista previa de la mascota</title>
 <style>
   :root { color-scheme: light dark; font: 1rem/1.5 system-ui,sans-serif; }
   body { margin: 0; padding: 1rem; }
@@ -16,27 +16,30 @@
   input { flex: 1; min-width: 7rem; } footer { margin-top: 1.5rem; }
 </style>
 <main>
-  <header><span class="tag">STELA · ESTUDIOS DE GESTO</span><h1>Reposo y despertar</h1></header>
+  <header><span class="tag">STELA · MASCOTA DEL EDITOR</span><h1>Reposo y despertar</h1></header>
+  <p><a href="stela-luz-de-sonda.svg">Pose base · Luz de sonda</a> · <a href="estudios-stela/gestos-herramientas/atlas-23/comparar.html">Atlas · 23 pictogramas</a></p>
   <p>Sin texto, Stela duerme. Escribe una letra: primero asoma un ojo. Luego abre bien los dos y se queda quieta un instante antes de sacudir las placas y pestañear. Sigue escribiendo: no vuelve a despertarse. Vacía el campo para repetir.</p>
   <div class="stage">
-    <figure><img data-pose src="01-reposo.svg" width="200" height="200" alt="Stela"><figcaption>Ampliada</figcaption></figure>
-    <figure><img data-pose src="01-reposo.svg" width="54" height="54" alt=""><figcaption>54 px</figcaption></figure>
-    <figure><img data-pose src="01-reposo.svg" width="72" height="72" alt=""><figcaption>72 px</figcaption></figure>
+    <figure><img data-pose src="estudios-stela/gestos-base/01-reposo.svg" width="200" height="200" alt="Stela"><figcaption>Ampliada</figcaption></figure>
+    <figure><img data-pose src="estudios-stela/gestos-base/01-reposo.svg" width="54" height="54" alt=""><figcaption>54 px</figcaption></figure>
+    <figure><img data-pose src="estudios-stela/gestos-base/01-reposo.svg" width="72" height="72" alt=""><figcaption>72 px</figcaption></figure>
   </div>
   <label for="borrador">Prueba la primera tecla</label>
   <div class="field"><input id="borrador" type="text" autocomplete="off" placeholder="Escribe aquí…"><button type="button" id="vaciar">Vaciar y repetir</button></div>
-  <footer>SVG animados: <a href="01-reposo.svg">Reposo</a> · <a href="02-despertar.svg">Despertar</a>. Esta prueba es local: el texto no se envía ni se guarda.</footer>
+  <footer>SVG animados: <a id="reposo" href="estudios-stela/gestos-base/01-reposo.svg">Reposo</a> · <a id="despertar" href="estudios-stela/gestos-base/02-despertar.svg">Despertar</a>. Esta prueba es local: el texto no se envía ni se guarda.</footer>
 </main>
 <script>
   const field = document.getElementById('borrador');
   const portraits = document.querySelectorAll('[data-pose]');
+  const sleep = document.getElementById('reposo').getAttribute('href');
+  const wake = document.getElementById('despertar').getAttribute('href');
   let awake = false, cycle = 0;
   function sync() {
     const hasText = field.value.length > 0;
     if (hasText === awake) return;
     awake = hasText;
     // Una instancia nueva al despertar: repetir funciona incluso con el SVG en caché.
-    const file = awake ? `02-despertar.svg?ciclo=${++cycle}` : '01-reposo.svg';
+    const file = awake ? `${wake}?ciclo=${++cycle}` : sleep;
     for (const image of portraits) image.src = file;
     portraits[0].alt = awake ? 'Stela despierta' : 'Stela dormida';
   }
