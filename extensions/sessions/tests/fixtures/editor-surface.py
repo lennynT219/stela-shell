@@ -5,6 +5,7 @@ import re
 import sys
 import time
 from activity_fixture import pi_args, workspace
+from draft_rows import draft_row_start
 from kitty_portrait import PLACEMENT, without_images
 from terminal_fixture import ANSI, F8, Terminal, has
 
@@ -27,10 +28,12 @@ def plain(line):
     return ANSI.sub('', without_images(line))
 
 
-def measure(lines, draft, width, short, kitty, gap):
+def measure(lines, expected_rows, width, kitty, gap):
     text = [plain(s) for s in lines]
-    start, end = (next(i for i, s in enumerate(text) if word in s) for word in (draft.split('\n')[0], draft.split('\n')[-1]))
-    # Use the text and its contiguous fill, not the editor implementation's coordinates.
+    start = draft_row_start(lines, expected_rows)
+    assert start is not None, (expected_rows, text)
+    end = start + len(expected_rows) - 1
+    # Measure the fill around *all painted rows*, including wrap continuations.
     top, bottom = start, end
     while top and BG.search(lines[top - 1]):
         top -= 1
@@ -44,8 +47,7 @@ def measure(lines, draft, width, short, kitty, gap):
         assert len(plain(s[m.end():m.end() + close.start()])) == width, repr(s)
         fills.append(m[1])
     assert len(set(fills)) == 1
-    pad = 2 if kitty and not short else 1  # The three-row sprite needs two shaded rows and one exposed row.
-    assert (start - top, bottom - end) == (pad, pad), (start - top, bottom - end, draft)
+    assert (start - top, bottom - end) == (1, 1), (start - top, bottom - end, expected_rows)
     foot = [i for i, s in enumerate(text) if s.strip() == FOOTER]
     assert len(foot) == 1 and foot[0] - bottom - 1 == gap, (foot, bottom, gap)
     assert '─' * width not in '\n'.join(text[top:foot[0] + 1])
@@ -53,6 +55,7 @@ def measure(lines, draft, width, short, kitty, gap):
     if kitty:
         row, m = next((i, m) for i in range(top, bottom + 1) if (m := PLACEMENT.search(lines[i])))
         col = len(plain(lines[row][:m.start()])); exposed = row + int(m[2]) - 1
+        assert (col, int(m[1]), int(m[2])) == (width - 9, 8, 4)
         assert exposed == bottom + 1 and (exposed != foot[0] or len(FOOTER) < col)
         target = (exposed, col + int(m[1]) // 2)
     else:
@@ -66,7 +69,7 @@ def mouse(t, code, row, col, suffix):
 
 def check(theme, kitty, rgb, no_color=False):
     with workspace() as (root, profile):
-        (profile/'settings.json').write_text(json.dumps({'theme': theme, 'fullscreenCopyOnSelect': False}))
+        (profile/'settings.json').write_text(json.dumps({'theme': theme, 'fullscreenCopyOnSelect': False, 'editorPaddingX': 0}))
         env = {'HOME': str(root), 'TMPDIR': str(root), 'PATH': os.environ['PATH'], 'TERM': 'xterm-256color',
                'PI_OFFLINE': '1', 'PI_CODING_AGENT_DIR': str(profile), 'PI_IMAGE_PROTOCOL': 'kitty' if kitty else 'none',
                'PI_TRUE_COLOR': '1' if rgb else '0', 'COLORFGBG': '15;0'}
@@ -85,14 +88,14 @@ def check(theme, kitty, rgb, no_color=False):
                 foot = next(i for i, s in enumerate(lines) if FOOTER in plain(s))
                 assert not any(BG.search(s) for s in lines[row - 1:foot + 1])
                 return
-            spec, _ = measure(lines, draft, WIDTH, True, kitty, 0)
+            spec, _ = measure(lines, [draft], WIDTH, kitty, 0)
             if rgb:
                 mode, r, g, b = map(int, spec.split(';')); assert mode == 2 and 40 <= r <= g <= b <= 75 and b - r <= 20, spec
             else:
                 mode, index = map(int, spec.split(';')); assert mode == 5 and index in range(253, 256), spec
             for add in ('\nSegunda linea.', '\n\nFinal sin enviar.'):
                 t.paste(add); draft += add
-                lines = capture(t, draft, draft.split('\n')[-1]); _, target = measure(lines, draft, WIDTH, True, kitty, 0)
+                lines = capture(t, draft, draft.split('\n')[-1]); _, target = measure(lines, draft.split('\n'), WIDTH, kitty, 0)
             if target:
                 for end in ('M', 'm'):
                     mouse(t, 0, *target, end)
@@ -107,9 +110,13 @@ def check(theme, kitty, rgb, no_color=False):
                 words = [plain(s).strip() for s in with_widget]
                 assert words.count(FOOTER) == 1 and words.index(FOOTER) > words.index('BELOW-FIXTURE') > row
                 t.key(b'\x1bOR'); t.wait(lambda ls, d: not has(ls, 'BELOW-FIXTURE'), 'widget removed')
-                t.size(38); narrow = capture(t, draft, FOOTER); measure(narrow, draft, 38, True, kitty, 1); t.size(WIDTH)
-            dense = 'X' * (WIDTH - 3); t.paste('\n' + dense); draft += '\n' + dense
-            lines = capture(t, draft, dense); measure(lines, draft, WIDTH, False, kitty, 0)
+                t.size(38); narrow = capture(t, draft, FOOTER); measure(narrow, draft.split('\n'), 38, kitty, 1); t.size(WIDTH)
+            dense = 'X' * (WIDTH - 3)
+            # Kitty: 54 - 9 reserved columns - 1 cursor = 44. No graphics lane for [Panel].
+            dense_rows = ['X' * 44, 'X' * 7] if kitty else [dense]
+            expected = draft.split('\n') + dense_rows
+            t.paste('\n' + dense); draft += '\n' + dense
+            lines = capture(t, draft, dense_rows[0]); assert measure(lines, expected, WIDTH, kitty, 0)[0] == spec
             t.key(b'\x03'); t.wait(lambda ls, d: not d, 'clear'); t.key(b'/model determ')
             menu = capture(t, '/model determ', '→ deterministic'); text = [plain(s).strip() for s in menu]
             row = next(i for i, s in enumerate(text) if s.startswith('→ deterministic'))

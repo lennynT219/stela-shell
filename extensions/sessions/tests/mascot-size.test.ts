@@ -16,7 +16,7 @@ test("authoring: the 144 px portrait and its four crops match the still SVG", t 
 });
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
-test("Pi presents the large sprite only in a free corner, with the same draft and footer rows", {
+test("Pi keeps the large portrait aligned with the footer as long draft lines wrap beside it", {
   skip: !cli || process.platform !== "linux", timeout: 45_000,
 }, async () => {
   const { stdout } = await promisify(execFile)("python3", ["-B", fileURLToPath(new URL("./fixtures/mascot-size.py", import.meta.url)), process.execPath, cli!], { timeout: 40_000 });

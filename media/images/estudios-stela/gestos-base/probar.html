@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stela · Reposo y despertar</title>
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui,sans-serif; }
+  body { margin: 0; padding: 1rem; }
+  main { max-width: 35rem; margin: 2rem auto; }
+  h1 { font-size: 1.6rem; line-height: 1.15; margin: .25rem 0; }
+  .tag { font-size: .8rem; letter-spacing: .07em; }
+  .stage { display: flex; align-items: end; justify-content: space-around; flex-wrap: wrap; gap: .7rem; padding: 1rem; border: 1px solid #858594; border-radius: .8rem; }
+  figure { margin: 0; text-align: center; } img { display: block; margin: auto; max-width: 100%; }
+  figcaption, footer { font-size: .85rem; } label { display: block; margin: 1.25rem 0 .3rem; font-weight: 600; }
+  .field { display: flex; flex-wrap: wrap; gap: .5rem; } input, button { font: inherit; padding: .4rem .6rem; }
+  input { flex: 1; min-width: 7rem; } footer { margin-top: 1.5rem; }
+</style>
+<main>
+  <header><span class="tag">STELA · ESTUDIOS DE GESTO</span><h1>Reposo y despertar</h1></header>
+  <p>Sin texto, Stela duerme. Escribe una letra: primero asoma un ojo. Luego abre bien los dos y se queda quieta un instante antes de sacudir las placas y pestañear. Sigue escribiendo: no vuelve a despertarse. Vacía el campo para repetir.</p>
+  <div class="stage">
+    <figure><img data-pose src="01-reposo.svg" width="200" height="200" alt="Stela"><figcaption>Ampliada</figcaption></figure>
+    <figure><img data-pose src="01-reposo.svg" width="54" height="54" alt=""><figcaption>54 px</figcaption></figure>
+    <figure><img data-pose src="01-reposo.svg" width="72" height="72" alt=""><figcaption>72 px</figcaption></figure>
+  </div>
+  <label for="borrador">Prueba la primera tecla</label>
+  <div class="field"><input id="borrador" type="text" autocomplete="off" placeholder="Escribe aquí…"><button type="button" id="vaciar">Vaciar y repetir</button></div>
+  <footer>SVG animados: <a href="01-reposo.svg">Reposo</a> · <a href="02-despertar.svg">Despertar</a>. Esta prueba es local: el texto no se envía ni se guarda.</footer>
+</main>
+<script>
+  const field = document.getElementById('borrador');
+  const portraits = document.querySelectorAll('[data-pose]');
+  let awake = false, cycle = 0;
+  function sync() {
+    const hasText = field.value.length > 0;
+    if (hasText === awake) return;
+    awake = hasText;
+    // Una instancia nueva al despertar: repetir funciona incluso con el SVG en caché.
+    const file = awake ? `02-despertar.svg?ciclo=${++cycle}` : '01-reposo.svg';
+    for (const image of portraits) image.src = file;
+    portraits[0].alt = awake ? 'Stela despierta' : 'Stela dormida';
+  }
+  field.addEventListener('input', event => { if (!event.isComposing) sync(); });
+  field.addEventListener('compositionend', sync);
+  window.addEventListener('pageshow', sync);
+  document.getElementById('vaciar').addEventListener('click', () => { field.value = ''; sync(); field.focus(); });
+</script>
+</html>

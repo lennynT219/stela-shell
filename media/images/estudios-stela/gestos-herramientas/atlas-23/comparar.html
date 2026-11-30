@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stela · Atlas de iconos</title>
+<style>
+:root{color-scheme:dark;--fondo:#152031;--panel:#202e41;--caja:#192537;--borde:#3a4d64;--texto:#f0f2f8;--suave:#bdcadb;--tinta:#f1d29d;--agua:#9bdcd2;font:1rem/1.45 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;padding:clamp(.7rem,3vw,2rem);background:var(--fondo);color:var(--texto)}main{max-width:66rem;margin:0 auto}.biblioteca{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}h1,h2,h3,p{margin:0}h1{font-size:clamp(2.05rem,5vw,3rem);letter-spacing:-.045em;line-height:1.1;margin:.2rem 0 .45rem}h2{font-size:1.45rem;line-height:1.15}h3{font-size:1.15rem;line-height:1.23}.ceja{font-weight:720;letter-spacing:.105em;text-transform:uppercase;font-size:.73rem;color:var(--agua)}.intro p,.sutil,footer,.aclaracion{color:var(--suave)}.intro{margin:.15rem 0 .8rem}.intro p{max-width:55rem}button,select{font:inherit;color:var(--texto);background:var(--panel);border:1px solid var(--borde);border-radius:.44rem}button{cursor:pointer;padding:.4rem .7rem}button:hover{border-color:var(--suave)}:focus-visible{outline:2px solid var(--agua);outline-offset:3px}[hidden]{display:none!important}nav,.leyenda{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}.navega{margin:1rem 0}.navega button[aria-pressed=true],.ficha[aria-pressed=true]{border-color:var(--agua);box-shadow:inset 0 0 0 1px var(--agua)}.selector{background:var(--panel);border:1px solid var(--borde);border-radius:.8rem;padding:.8rem 1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.7rem}.selector label{font-weight:650}.selector select{padding:.42rem .5rem;background:var(--caja);max-width:100%}.flechas{display:inline-flex;gap:.35rem}.flechas button{min-width:2.3rem}.barra-tinta{margin:.7rem 0 .2rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .8rem;font-size:.85rem;color:var(--suave)}.barra-tinta label{display:inline-flex;gap:.2rem;align-items:center;cursor:pointer}.barra-tinta input{accent-color:var(--agua)}.identidad{margin:1rem 0 .6rem}.identidad code{display:block;font-size:.82rem;color:var(--suave);overflow-wrap:anywhere;margin-top:.22rem}.tarjeta,.situacion,details{background:var(--panel);border:1px solid var(--borde);border-radius:.9rem;padding:.9rem 1rem}.tarjeta .ceja{color:var(--agua)}.tarjeta h3{margin:.26rem 0}.tarjeta p{color:var(--suave);min-height:2.9em;font-size:.94rem}.muestras{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:end;gap:1.25rem;margin-top:.5rem}.muestras figure,.fotograma{margin:0;text-align:center;min-width:0}.muestras figcaption,.fotograma figcaption{color:var(--suave);font-size:.76rem;margin-top:.1rem}.dib{display:block;max-width:none;margin:0 auto;color:var(--tinta)}.gris #muestra-actual .dib,.gris .fichas .dib,.gris .secuencia .dib{filter:grayscale(1)}.muestras figure:first-child{align-self:center;padding:.35rem .45rem .25rem;background:var(--caja);border-radius:.55rem}.leyenda{margin:.65rem 0 .85rem;color:var(--suave);font-size:.85rem}details{margin:.8rem 0}summary{cursor:pointer;font-weight:650}.fichas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr));gap:.45rem;margin:.7rem 0}.ficha{display:grid;justify-items:center;gap:.35rem;align-content:center;min-height:5rem;background:var(--caja)}.ficha span,.sinjs figcaption{font-size:.82rem}.familia{margin:.8rem 0 0;color:var(--suave);font-size:.9rem}.pie{font-size:.82rem;margin:1rem .1rem}.situacion{margin-top:.7rem}.titulo-caso{display:flex;align-items:center;gap:.6rem}.titulo-caso .dib{margin:0;color:var(--agua);flex:none}.situacion h2{font-size:1.28rem}.condicion{color:var(--tinta);font-size:.8rem}.situacion p{margin:.55rem 0;color:var(--suave)}.secuencia{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:.75rem 0}.fotograma{width:6.4rem;padding:.4rem .25rem;background:var(--caja);border-radius:.55rem}.secuencia .paso{color:var(--agua);font-weight:650}.aclaracion{font-size:.88rem}#avisar{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.sinjs{margin:.5rem 0}@media(max-width:35rem){.selector{padding:.65rem}.selector select{width:min(100%,18rem)}.tarjeta p{min-height:0}.fotograma{width:5.5rem}.muestras{justify-content:flex-start;gap:.55rem}.intro p{font-size:.93rem}}
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="biblioteca"><defs>
+
+    <!-- Contornos de stela-base.svg. Cada placa se dibuja una sola vez y sirve también de recorte y sombra. -->
+    <path id="stela-nucleo" d="M77 76.5
+      Q116 48 161.5 68.5 Q203 92 199 145.5 Q189 193 136.5 204
+      Q91 211 60 163 Q42 117 77 76.5Z"/>
+    <g id="stela-placas">
+      <path id="stela-placa-norte" d="M75 107
+        C73.8 78.9 85.6 52 106 32.5 C115.9 24.4 129.6 15.2 143 17
+        C167.9 19.3 165.1 52.2 161.5 68.5 C127.7 61.5 92.4 77.4 75 107Z"/>
+      <path id="stela-placa-este" d="M127.5 82
+        C142 72.6 159.2 67.9 176 69 C201.7 70.4 236.9 88.5 239 116.5
+        C239.3 136.5 214.5 143.5 199 145.5 C194.7 110.3 162.5 81.8 127.5 82Z"/>
+      <path id="stela-placa-sureste" d="M178 122
+        C195.4 135.6 207.1 157.6 206.5 179 C206.9 200.1 194.9 237.2 170 239.5
+        C151.2 239.8 143.2 217.7 136.5 204 C170.7 193.1 188.2 153.7 178 122Z"/>
+      <path id="stela-placa-suroeste" d="M157 177
+        C146.4 198.1 128.2 210.6 107 219.5 C86.6 226.9 51.3 233.2 38 210
+        C30.1 191.5 48.3 173.9 60 163 C82.8 191.8 125.9 195.9 157 177Z"/>
+      <path id="stela-placa-oeste" d="M90.5 172
+        C63.6 167.4 41.3 150.7 28.5 129 C18.1 113 9.8 86.1 26 71
+        C40.3 59.3 62.4 69.5 77 76.5 C56.3 106.5 65.3 148 90.5 172Z"/>
+    </g>
+    <clipPath id="c-nucleo"><use href="#stela-nucleo"/></clipPath>
+    <clipPath id="c-norte"><use href="#stela-placa-norte"/></clipPath>
+    <clipPath id="c-este"><use href="#stela-placa-este"/></clipPath>
+    <clipPath id="c-sureste"><use href="#stela-placa-sureste"/></clipPath>
+    <clipPath id="c-suroeste"><use href="#stela-placa-suroeste"/></clipPath>
+    <clipPath id="c-oeste"><use href="#stela-placa-oeste"/></clipPath>
+    <rect id="tinta" width="256" height="256"/>
+    <linearGradient id="noche-cielo" gradientUnits="userSpaceOnUse" x1="87" y1="78" x2="168" y2="192">
+      <stop offset="0" stop-color="#482A53"/>
+      <stop offset="0.23" stop-color="#332045"/>
+      <stop offset="0.47" stop-color="#251C3D"/>
+      <stop offset="0.76" stop-color="#18233E"/>
+      <stop offset="1" stop-color="#163B53"/>
+    </linearGradient>
+    <filter id="noche-velo-1" x="0" y="0" width="256" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="3.6"/></filter>
+    <filter id="noche-velo-2" x="0" y="0" width="256" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="4.6"/></filter>
+    <filter id="noche-velo-3" x="0" y="0" width="256" height="256" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.9"/></filter>
+  <g id="stela-cuerpo">
+    <!-- Componer cada pieza antes del recorte evita engrosar el borde al reducirla. -->
+    <g clip-path="url(#c-nucleo)" style="isolation:isolate">
+      <use href="#tinta" fill="url(#noche-cielo)"/>
+      <g id="noche-textura">
+        <path d="M46 117 C73 111 79 84 103 88 C126 91 138 98 159 78 C147 100 137 108 115 103 C91 98 82 110 68 121 Q52 131 44 126Z" fill="#B6649A" opacity="0.34" filter="url(#noche-velo-1)"/>
+        <path d="M75 188 C96 171 115 178 131 161 C147 143 153 137 173 138 Q194 140 203 117 L208 147 C195 163 184 157 172 159 C149 157 148 173 133 181 Q109 196 75 201Z" fill="#3289A8" opacity="0.39" filter="url(#noche-velo-2)"/>
+        <path d="M122 190 C139 182 145 164 160 161 Q188 163 200 146 Q192 166 175 168 C155 164 150 185 126 194Z" fill="#539BAD" opacity="0.25" filter="url(#noche-velo-3)"/>
+        <path d="M91 105.7 Q91.368 107.632 92.978 108 Q91.368 108.368 91 110.3 Q90.632 108.368 89.022 108 Q90.632 107.632 91 105.7Z" fill="#DDCAE8" opacity="0.82"/>
+        <circle cx="103" cy="100" r="0.85" fill="#DBB5E1" opacity="0.81"/>
+        <circle cx="134" cy="100" r="1.25" fill="#B9BDDB" opacity="0.68"/>
+        <circle cx="157" cy="108" r="1" fill="#ACC9E3" opacity="0.72"/>
+        <circle cx="167" cy="136" r="1.05" fill="#89C7DB" opacity="0.72"/>
+        <path d="M151 156.1 Q151.304 157.696 152.634 158 Q151.304 158.304 151 159.9 Q150.696 158.304 149.366 158 Q150.696 157.696 151 156.1Z" fill="#AAD9E1" opacity="0.79"/>
+        <circle cx="118" cy="167" r="1.15" fill="#C6B3D6" opacity="0.73"/>
+        <circle cx="93" cy="150" r="0.75" fill="#B2CBE0" opacity="0.67"/>
+      </g>
+      <use href="#stela-placas" x="3.5" y="5" fill="#2B275F"/>
+    </g>
+
+    <!-- Oro en tres valores. El canto queda al sureste; la luz se concentra en las placas altas. -->
+    <g id="stela-corona" fill="#DEA014">
+      <g clip-path="url(#c-norte)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-norte" x="-6" y="-7" fill="currentColor"/>
+        <path fill="#FFE367" d="M68.5 97 C85.5 66 102.5 38 144.5 25 Q151.5 23 157.5 23 L161.5 4 H61.5Z"/>
+      </g>
+      <g clip-path="url(#c-este)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-este" x="-6" y="-8.5" fill="currentColor"/>
+        <path fill="#FFE367" d="M118.5 83 C149.5 75 189.5 70 232.5 102 L242.5 46 H118.5Z"/>
+        <use href="#stela-placa-norte" x="3.5" y="5"/>
+      </g>
+      <g clip-path="url(#c-sureste)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-sureste" x="-7.5" y="-9" fill="currentColor"/>
+        <use href="#stela-placa-este" x="3.5" y="5"/>
+      </g>
+      <g clip-path="url(#c-suroeste)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-suroeste" x="-5" y="-7.5" fill="currentColor"/>
+        <path fill="#FFE367" d="M29.5 208 C40.5 188 54.5 178 71 174.5 L60.5 151 H25.5Z"/>
+        <use href="#stela-placa-oeste" x="3.5" y="5"/>
+      </g>
+      <g clip-path="url(#c-oeste)" style="isolation:isolate">
+        <use href="#tinta"/>
+        <use href="#stela-placa-oeste" x="-5" y="-6.5" fill="currentColor"/>
+        <path fill="#FFE367" d="M22.5 131 C21.5 107 27.5 87 42.5 78 C53.5 71 65.5 71 77.5 74 L81.5 52 H7.5 V134Z"/>
+      </g>
+    </g>
+  </g>
+    <linearGradient id="eva-luz" x1="0%" y1="0%" x2="8%" y2="100%" color-interpolation="sRGB">
+      <stop offset="0" stop-color="#8CEAFF"/>
+      <stop offset=".46" stop-color="#4DCFFF"/>
+      <stop offset="1" stop-color="#299DF0"/>
+    </linearGradient>
+    <path id="trazo-eva-calma-izq" d="M-15.2 -2.2 C-16.1 -8.2 -12.5 -13.1 -6.3 -13.6 C.2 -14.2 6.6 -11.8 10.8 -6.6 C15.3 -.9 16.5 5.4 13.3 10.1 C10.4 14.4 4.6 15.1 -1.2 13.1 C-8.9 10.4 -14.1 4.7 -15.2 -2.2Z"/>
+    <g id="eva-calma-izq">
+      <use href="#trazo-eva-calma-izq" fill="url(#eva-luz)"/>
+    </g>
+
+<g id="luces-de-uso" fill="url(#eva-luz)">
+      <rect x="86.8" y="124" width="8.4" height="15.5" rx="4.2" transform="rotate(-6 91 131.75)"/>
+      <rect x="160.8" y="124" width="8.4" height="15.5" rx="4.2" transform="rotate(6 165 131.75)"/>
+    </g>
+<g id="fondo" color="#FEC90A"><use href="#stela-cuerpo"/></g>
+<!-- Un solo color por pictograma. El fondo fija su propio oro y las luces laterales su azul. -->
+<symbol id="i-ss-read" viewBox="0 0 24 24"><title>Gafas</title><circle cx="6.4" cy="13.4" r="4.3" fill="none" stroke="currentColor" stroke-width="2.7"/><circle cx="17.6" cy="13.4" r="4.3" fill="none" stroke="currentColor" stroke-width="2.7"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M10.5 12Q12 10.3 13.5 12M2.3 12l1.5-6M21.7 12l-1.5-6"/></symbol>
+<symbol id="p-ss-read" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-read" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-edit" viewBox="0 0 24 24"><title>Lápiz</title><path fill="currentColor" d="M2.5 21.6l1.8-7.5L15.5 2.9q1.2-1.2 2.6 .1l2.8 2.8q1.2 1.2 0 2.5l-1.8 1.9-5.4-5.3-1.6 1.7 5.3 5.3-8.7 8.6Z"/></symbol>
+<symbol id="p-ss-edit" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-edit" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-write" viewBox="0 0 24 24"><title>Plumín</title><path fill="currentColor" fill-rule="evenodd" d="M8 2.1h8l4.1 9.2q.6 1.1-.1 2.1L13 22l.4-8.4a2.5 2.5 0 1 0-2.8 0L11 22l-7-8.6q-.8-1 .1-2.5Z"/></symbol>
+<symbol id="p-ss-write" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-write" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-bash" viewBox="0 0 24 24"><title>Prompt</title><path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M2.6 4.5l7.4 7.3-7.4 7.1M13.2 18.6h8"/></symbol>
+<symbol id="p-ss-bash" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-bash" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-codemode" viewBox="0 0 24 24"><title>Código</title><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M6.3 6.6l-4.7 5.6 4.7 5.3M17.8 6.6l4.6 5.6-4.6 5.3M14.1 3.7l-4.4 16.6"/></symbol>
+<symbol id="p-ss-codemode" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-codemode" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_memory_read" viewBox="0 0 24 24"><title>Llave</title><g transform="rotate(-35 12 12)"><circle cx="6.7" cy="12" r="4.3" fill="none" stroke="currentColor" stroke-width="3"/><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M11 12h10M17.1 12v3.6M20.4 12v2.5"/></g></symbol>
+<symbol id="p-ss-ss_memory_read" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_memory_read" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_memory_save" viewBox="0 0 24 24"><title>Chincheta</title><g transform="rotate(8 12 12)"><path fill="currentColor" d="M5.7 1.7h12.6q1.4 0 1.4 1.5v.7q0 1.2-1.3 1.2h-3.2l-.4 5 4.2 3.4q1.6 1.5-.3 1.9H13l-.3 5.7-.9 1.8-.9-1.8-.3-5.7H5.1q-1.8-.4-.4-1.9l4.2-3.4-.4-5H5.8Q4.3 5.1 4.3 4v-.8q0-1.5 1.4-1.5Z"/></g></symbol>
+<symbol id="p-ss-ss_memory_save" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_memory_save" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_knowledge_sources" viewBox="0 0 24 24"><title>Afluentes</title><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M3 5.3c0 6.4 8.9 4.4 9 10v5.4M12 3.5v11.8M21 5.3c0 6.4-8.9 4.4-9 10"/><circle cx="3" cy="5.3" r="2.3" fill="currentColor"/><circle cx="12" cy="3.5" r="2.3" fill="currentColor"/><circle cx="21" cy="5.3" r="2.3" fill="currentColor"/></symbol>
+<symbol id="p-ss-ss_knowledge_sources" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_knowledge_sources" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_knowledge_list" viewBox="0 0 24 24"><title>Índice</title><path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M3.3 5.1h17.3M3.3 12h12.8M3.3 18.9h8.2"/></symbol>
+<symbol id="p-ss-ss_knowledge_list" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_knowledge_list" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_knowledge_read" viewBox="0 0 24 24"><title>Lámpara de lectura</title><path fill="currentColor" d="M6.2 6.7l4.7-3.3q2.4-1.5 4 .6l3 4.1-9.6 6.6-2.9-4.1q-1.6-2.3.8-3.9Z"/><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M15.8 6.4l4 4.3-5.5 8.9M9.6 20.3h11.1"/></symbol>
+<symbol id="p-ss-ss_knowledge_read" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_knowledge_read" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_knowledge_create" viewBox="0 0 24 24"><title>Alta</title><path fill="currentColor" d="M9.8 2.4h4.4v6.8h6.9v4.6h-6.9v7.8H9.8v-7.8H2.9V9.2h6.9Z"/></symbol>
+<symbol id="p-ss-ss_knowledge_create" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_knowledge_create" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_knowledge_update" viewBox="0 0 24 24"><title>Revisión</title><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M3.3 10.1a8.8 8.8 0 0 1 14.9-4.5l1.8 2M20 2.9v5.5h-5.5M20.7 13.9a8.8 8.8 0 0 1-14.9 4.5l-1.8-2M4 21.1v-5.5h5.5"/></symbol>
+<symbol id="p-ss-ss_knowledge_update" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_knowledge_update" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_knowledge_rename" viewBox="0 0 24 24"><title>Etiqueta</title><path fill="currentColor" fill-rule="evenodd" d="M2 9.1l6.2-6.3q.7-.8 2-.6l10.2 1.1q1.4.2 1.2 1.8l-.9 10.1q-.2 1.1-1.1 1.9l-6 5q-1 .7-2-.2L2.2 11.2Q1.1 10.2 2 9.1Zm14.2-2.8a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 1 0 0-4.6Z"/></symbol>
+<symbol id="p-ss-ss_knowledge_rename" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_knowledge_rename" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_web_search" viewBox="0 0 24 24"><title>Lupa</title><circle cx="9.4" cy="9.4" r="6.6" fill="none" stroke="currentColor" stroke-width="3.2"/><path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M14.4 14.5l6.5 6.6"/></symbol>
+<symbol id="p-ss-ss_web_search" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_web_search" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_web_read" viewBox="0 0 24 24"><title>Globo en su pie</title><g transform="rotate(-21 11 10)"><circle cx="10.5" cy="9" r="6.4" fill="none" stroke="currentColor" stroke-width="2.7"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10.6 2.9q-4 6 .1 12.2"/></g><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M18.7 2.5a11 11 0 0 1-7 17l-.1 1.5M6.8 21.6h9.7"/></symbol>
+<symbol id="p-ss-ss_web_read" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_web_read" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_sessions_list" viewBox="0 0 24 24"><title>Conversaciones</title><path fill="currentColor" d="M5.3 4h6.4a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4H7.1l-4.9 3 .9-4.1A4 4 0 0 1 1.4 11V8a4 4 0 0 1 3.9-4Z"/><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M18.4 8.8q3.1.3 3.1 3.7v3.8q0 2-1.4 2.9l.7 2-4.4-2.2h-3.2"/></symbol>
+<symbol id="p-ss-ss_sessions_list" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_sessions_list" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_sessions_send" viewBox="0 0 24 24"><title>Avión de papel</title><path fill="currentColor" d="M1.8 10.2 21.2 2.6q1.2-.5 1 .9l-3.3 17.4q-.3 1.3-1.5.5l-6-4.2 6.3-10-8.4 8.7-1.2 4.5-1.8-6.6-4.5-2Q.6 11 1.8 10.2Z"/></symbol>
+<symbol id="p-ss-ss_sessions_send" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_sessions_send" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_tasks_delegate" viewBox="0 0 24 24"><title>Repartir</title><path fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" d="M3.2 12h4.1c4.2 0 4-6.8 8.3-6.8H20M16.8 2l3.8 3.2-3.8 3.2M7.3 12c4.2 0 4 6.8 8.3 6.8H20M16.8 15.6l3.8 3.2-3.8 3.2"/></symbol>
+<symbol id="p-ss-ss_tasks_delegate" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_tasks_delegate" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_tasks_cancel" viewBox="0 0 24 24"><title>Tijeras</title><circle cx="5.8" cy="16.5" r="3.5" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="18" cy="16.5" r="3.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M8.2 14.1L18.9 2.9M15.5 14 5.2 2.9"/></symbol>
+<symbol id="p-ss-ss_tasks_cancel" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_tasks_cancel" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_images_generate" viewBox="0 0 24 24"><title>Destello</title><path fill="currentColor" d="M10.8 1.3C12.4 7.6 13.7 9.8 20 11.7c-6.3 1.7-7.8 4.2-9.2 11C9.1 16 7.6 13.6 1.3 11.7 7.6 9.8 9.2 7.6 10.8 1.3Z"/><circle cx="20" cy="4.6" r="2.3" fill="currentColor"/></symbol>
+<symbol id="p-ss-ss_images_generate" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_images_generate" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_images_generate_with_references" viewBox="0 0 24 24"><title>Muestrario y destello</title><path fill="currentColor" d="M2 9.3l6.4-3.5 3.5 12.8-4.3 2.5ZM10.6 7.5l4.4-1.1 1.5 12.2-2.6.6Z"/><path fill="currentColor" d="M18.4 1.2q.9 3.8 4.6 4.9-3.6 1.1-4.6 5.1-1-4-4.8-5.1 3.8-1.1 4.8-4.9Z"/></symbol>
+<symbol id="p-ss-ss_images_generate_with_references" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_images_generate_with_references" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_images_edit" viewBox="0 0 24 24"><title>Brocha</title><path fill="currentColor" d="M10 3.8q0-2.3 2-2.3t2 2.3l-.4 4.4h3.8q1.6 0 1.7 1.5l.1 1.2H4.8L5 9.7q.3-1.5 1.7-1.5h3.8ZM4.8 12.9h14.4l1.3 7.8q-3.6.9-6.9 1l-.5-3.7-1.4 3.9q-4.1.2-8-1.1Z"/></symbol>
+<symbol id="p-ss-ss_images_edit" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_images_edit" x="101" y="104" width="54" height="54"/></symbol>
+<symbol id="i-ss-ss_images_save" viewBox="0 0 24 24"><title>Descarga</title><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M12 2.2v11.5M6.9 9.2l5.1 5.4 5.1-5.4M3.1 16.5v3.9h17.8v-3.9"/></symbol>
+<symbol id="p-ss-ss_images_save" viewBox="0 0 256 256"><use href="#fondo"/><use href="#luces-de-uso"/><use href="#i-ss-ss_images_save" x="101" y="104" width="54" height="54"/></symbol>
+<path id="medio" fill="url(#eva-luz)" d="M-15.2 1.1 C-16.3 -2.7 -12.8 -6.6 -6.4 -6.7 C.4 -7.1 6.8 -5.4 11.6 -2.1 C15.2 .5 16.5 4.8 13.9 8.2 C10.3 12.8 3.4 14.1 -2.2 12.5 C-8.9 10.5 -14.1 6.4 -15.2 1.1Z"/><path id="grande" fill="url(#eva-luz)" d="M-20.6 -3.1 C-20.7 -14.3 -14.4 -24 -4 -24.3 C6.3 -24.6 14.5 -17.3 16.5 -6.9 C18.8 4.1 15.7 15.2 8.5 19.9 C1.9 24.1 -8.8 22.1 -14.5 15.7 C-18.6 11.1 -20.4 3.8 -20.6 -3.1Z"/><path id="cerrando" fill="url(#eva-luz)" d="M-15.2 -2 C-15.7 -4.2 -13.2 -4.9 -11.2 -3.2 C-4.7 0 4.3 .7 11.6 -1.8 C14.5 -2.9 16.2 -1.6 14.5 .7 C10.5 5.1 1.4 5.8 -6.5 3.6 C-10.6 2.4 -14 .2 -15.2 -2Z"/>
+<path id="parpado" d="M-15.2 2.8 C-16 .3 -13.9 -.2 -11.7 1.7 C-5.3 7 4.2 8.2 11.7 3.6 C14 2.1 16.1 3.9 14.8 6.4 C10.5 13.5 1.3 14.5 -6.6 11 C-11.1 9.1 -14.3 6.1 -15.2 2.8Z" fill="url(#eva-luz)"/><path id="trazo-z" d="M0 0H14L.5 12H15"/><g id="z" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#trazo-z" stroke="#292642" stroke-width="7.5"/>
+      <use href="#trazo-z" stroke="#A9EEFF" stroke-width="4.3"/>
+    </g>
+<symbol id="estado-base" viewBox="0 0 256 256"><use href="#fondo"/><use href="#eva-calma-izq" transform="translate(102.75 132) rotate(-2) scale(1.15 1.15)"/><use href="#eva-calma-izq" transform="translate(150.25 132) rotate(2) scale(-1.15 1.15)"/></symbol>
+<symbol id="estado-dormida" viewBox="0 0 256 256"><use href="#fondo"/><use href="#parpado" transform="translate(102.75 132) rotate(-2) scale(1.15 1.15)"/><use href="#parpado" transform="translate(150.25 132) rotate(2) scale(-1.15 1.15)"/><g transform="translate(176 40) rotate(-5) scale(1.22)"><use href="#z"/></g><g transform="translate(198 31) rotate(-6) scale(1.3)"><use href="#z"/></g><g transform="translate(219 19) rotate(-7) scale(1.42)"><use href="#z"/></g></symbol>
+<symbol id="estado-entornada" viewBox="0 0 256 256"><use href="#fondo"/><use href="#medio" transform="translate(102.75 132) rotate(-2) scale(1.15 1.15)"/><use href="#parpado" transform="translate(150.25 132) rotate(2) scale(-1.15 1.15)"/></symbol>
+<symbol id="estado-susto" viewBox="0 0 256 256"><use href="#fondo"/><use href="#grande" transform="translate(102.75 132) rotate(-2) scale(1.15 1.15)"/><use href="#grande" transform="translate(150.25 132) rotate(2) scale(-1.15 1.15)"/></symbol>
+<symbol id="estado-pestaneo" viewBox="0 0 256 256"><g color="#FEC90A" transform="rotate(-5.657654762268066 128 128)"><g clip-path="url(#c-nucleo)" style="isolation:isolate"><g transform="rotate(5.657654762268066 128 128)"><use href="#tinta" fill="url(#noche-cielo)"/><use href="#noche-textura"/></g><use href="#stela-placas" x="3.5" y="5" fill="#2B275F"/></g><use href="#stela-corona"/></g><use href="#cerrando" transform="translate(102.75 132) rotate(-2) scale(1.15 1.15)"/><use href="#cerrando" transform="translate(150.25 132) rotate(2) scale(-1.15 1.15)"/></symbol>
+<symbol id="estado-pensar" viewBox="0 0 256 256"><use href="#fondo"/><use href="#eva-calma-izq" transform="translate(102.75 132) rotate(-2) scale(1.15 0.57)"/><use href="#eva-calma-izq" transform="translate(150.25 132) rotate(2) scale(-1.15 0.57)"/></symbol>
+<symbol id="estado-espera" viewBox="0 0 256 256"><use href="#fondo"/><use href="#eva-calma-izq" transform="translate(108.05 132) rotate(-2) scale(1.04 1.03)"/><use href="#eva-calma-izq" transform="translate(155.55 132) rotate(2) scale(-1.04 1.03)"/></symbol>
+<symbol id="estado-local" viewBox="0 0 256 256"><use href="#fondo"/><use href="#eva-calma-izq" transform="translate(98.95 132) rotate(-2) scale(1.13 1.22)"/><use href="#eva-calma-izq" transform="translate(146.45 132) rotate(2) scale(-1.03 0.69)"/></symbol>
+<symbol id="estado-remota" viewBox="0 0 256 256"><use href="#fondo"/><use href="#eva-calma-izq" transform="translate(100.35 132) rotate(-2) scale(1.12 1.16)"/><use href="#eva-calma-izq" transform="translate(147.85 132) rotate(2) scale(-1.1 0.96)"/></symbol>
+<symbol id="clave-base" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+<symbol id="clave-reposo" viewBox="0 0 24 24"><path fill="currentColor" d="M16.8 2.6a9.7 9.7 0 1 0 4.5 15.2A9.1 9.1 0 0 1 16.8 2.6Z"/></symbol>
+<symbol id="clave-despertar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M3 17h18M6.5 14a5.5 5.5 0 0 1 11 0M12 2v3M3.4 6.2l2.3 2M20.5 6.2l-2.1 2"/></symbol>
+<symbol id="clave-redaccion" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M4 15.7l1-4L15.5 2.2l3.3 3.4L8.4 15.2ZM3.3 20h17.4"/></symbol>
+<symbol id="clave-pensando" viewBox="0 0 24 24"><path fill="currentColor" d="M2.2 13.2Q6 8.8 10.2 13.1q-3.1 3.6-8 .1Zm11.5 0q4.1-4.4 8.3-.1-3.2 3.6-8.3.1Z"/><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M5 5.7q6.9-3.8 13.9.1"/></symbol>
+<symbol id="clave-herramienta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.8"/><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M12 1.8v3M22.2 12h-3M12 22.2v-3M1.8 12h3"/></symbol>
+<symbol id="clave-cadena" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M2 7h12M10 3l4.4 4-4.4 4M9 17h12M17 13l4.3 4-4.3 3.9"/></symbol>
+<symbol id="clave-breve" viewBox="0 0 24 24"><path fill="currentColor" d="M13 1L3.4 13.4h6.8L8.8 23l12-15.3h-8.6Z"/></symbol>
+<symbol id="clave-simultaneas" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M3.5 5h17M3.5 12h13M3.5 19h17"/><circle cx="20.4" cy="12" r="1.9" fill="currentColor"/></symbol>
+<symbol id="clave-anidada" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M3 4v15h17M9 5v8h10M16 9.8l3.5 3.2-3.5 3.2"/></symbol>
+<symbol id="clave-sin-tarjeta" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M6.6 3.4L2.1 6.1v11.8l4.5 2.7M17.4 3.4l4.5 2.7v11.8l-4.5 2.7"/></symbol>
+<symbol id="clave-ayudante-paralelo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M2.3 7h15.8m-3.8-3.1 4 3.1-4 3.3M5.7 17h14.8m-3.7-3.1 4 3.1-4 3.2"/></symbol>
+<symbol id="clave-espera-real" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M5.5 3h13M6.6 3.3c0 5.5 3.6 6.7 5.4 8.7-1.8 2-5.4 3.2-5.4 8.6M17.4 3.3c0 5.5-3.6 6.7-5.4 8.7 1.8 2 5.4 3.2 5.4 8.6M5.5 21h13"/></symbol>
+<symbol id="clave-atencion-local" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" d="M6.5 7.5a5.5 5.5 0 0 1 11 .2c0 4.5-5.3 4.7-5.5 8"/><circle cx="12" cy="20.3" r="1.7" fill="currentColor"/></symbol>
+<symbol id="clave-pregunta-remota" viewBox="0 0 24 24"><path fill="currentColor" d="M3.1 5.2h12v8H8l-4 3 .5-3H2.7V5.9Z"/><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M13 19l7-7m-5 0h5v5"/></symbol>
+<symbol id="clave-entrega" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M2.3 7.3 12 2l9.7 5.3v11.2H2.3ZM2.8 7.6l9.2 6.2 9.2-6.2"/></symbol>
+<symbol id="clave-denegada" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.8"/><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5.8 18.2 18.2 5.8"/></symbol>
+<symbol id="clave-error" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M3.2 19.8 11.7 3.1l9 16.7Z"/><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M12 9.3v3.7"/><circle cx="12" cy="16.5" r="1.3" fill="currentColor"/></symbol>
+<symbol id="clave-parcial" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M3 6v12M7.8 6v12"/><circle cx="13" cy="17.6" r="1.6" fill="currentColor"/><circle cx="18.1" cy="17.6" r="1.6" fill="currentColor"/><circle cx="22.1" cy="17.6" r="1.3" fill="currentColor"/></symbol>
+<symbol id="clave-cancelacion" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M4.2 4.2l15.6 15.6M19.8 4.2 4.2 19.8"/></symbol>
+<symbol id="clave-continuacion" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="M3.2 9h10.6c8.5 0 8.4 10.4.1 10.4H9.5M6.6 5.6 3.2 9l3.4 3.4"/></symbol>
+<symbol id="clave-cierre" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M4.5 4.1v15.8M19.5 4.1v15.8M8.5 12H16"/></symbol>
+<symbol id="clave-panel" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2.3l15.3 10.4-6.5 1.2 2.4 6.4-3.1 1.2-2.8-6.6L5 20.2Z"/></symbol>
+<symbol id="clave-contexto" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M9 3.3H4v17.4h5M14 12h7.3M17.9 8.6l3.4 3.4-3.4 3.4"/></symbol>
+</defs></svg>
+<main><header class="intro"><span class="ceja">Stela · Taller de pictogramas</span><h1>Iconos de StelaShell</h1><p>Estos son los 23 instrumentos que usa Stela en el editor, a 72 × 72 px. En el editor se animan el reposo, el despertar, la concentración y el giro de las placas al usar herramientas. Las 24 situaciones del taller ilustran comportamientos; no son 24 animaciones adicionales.</p></header>
+<nav class="navega" aria-label="Secciones del atlas"><button id="p-herramientas" aria-pressed="true" aria-controls="herramientas">23 herramientas</button><button id="p-casos" aria-pressed="false" aria-controls="casos">24 casos</button></nav>
+<div class="barra-tinta" role="group" aria-label="Color de prueba"><b>Tinta del pictograma:</b><label><input type="radio" name="tinta" value="#F1D29D" checked>Miel</label><label><input type="radio" name="tinta" value="#F1E5FF">Hielo</label><label><input type="radio" name="tinta" value="#80DBBB">Menta</label><label><input type="checkbox" id="gris">Ver en gris</label></div>
+<noscript><style>.navega,.barra-tinta,#herramientas,#casos{display:none!important}.sinjs figure{margin:0;text-align:center;padding:.4rem}.sinjs details{margin:.45rem 0}</style>
+<section class="sinjs" aria-label="Atlas sin JavaScript"><h2>Herramientas de StelaShell</h2><div class="fichas">
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-read" width="256" height="256"/></svg><figcaption>Leer archivo · Gafas</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-edit" width="256" height="256"/></svg><figcaption>Editar archivo · Lápiz</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-write" width="256" height="256"/></svg><figcaption>Escribir archivo · Plumín</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-bash" width="256" height="256"/></svg><figcaption>Ejecutar comando · Prompt</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-codemode" width="256" height="256"/></svg><figcaption>Ejecutar Codemode · Código</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_read" width="256" height="256"/></svg><figcaption>Leer memoria · Llave</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_save" width="256" height="256"/></svg><figcaption>Guardar memoria · Chincheta</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_knowledge_sources" width="256" height="256"/></svg><figcaption>Ver fuentes · Afluentes</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_knowledge_list" width="256" height="256"/></svg><figcaption>Listar notas · Índice</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_knowledge_read" width="256" height="256"/></svg><figcaption>Leer nota · Lámpara de lectura</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_knowledge_create" width="256" height="256"/></svg><figcaption>Crear nota · Alta</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_knowledge_update" width="256" height="256"/></svg><figcaption>Actualizar nota · Revisión</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_knowledge_rename" width="256" height="256"/></svg><figcaption>Renombrar nota · Etiqueta</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_web_search" width="256" height="256"/></svg><figcaption>Buscar en la web · Lupa</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_web_read" width="256" height="256"/></svg><figcaption>Leer página · Globo en su pie</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_sessions_list" width="256" height="256"/></svg><figcaption>Listar sesiones · Conversaciones</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_sessions_send" width="256" height="256"/></svg><figcaption>Enviar mensaje · Avión de papel</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_tasks_delegate" width="256" height="256"/></svg><figcaption>Delegar tarea · Repartir</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_tasks_cancel" width="256" height="256"/></svg><figcaption>Cancelar tarea · Tijeras</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_images_generate" width="256" height="256"/></svg><figcaption>Generar imagen · Destello</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_images_generate_with_references" width="256" height="256"/></svg><figcaption>Generar con referencias · Muestrario y destello</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_images_edit" width="256" height="256"/></svg><figcaption>Editar imagen · Brocha</figcaption></figure>
+<figure class="ficha"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_images_save" width="256" height="256"/></svg><figcaption>Guardar imagen · Descarga</figcaption></figure>
+</div><h2>Situaciones</h2>
+<details><summary>Calma de referencia</summary><p>Luz de sonda · REF de 01A. Dos óvalos de luz lisa, sin pictograma ni boca.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>Reposo</summary><p>Borrador vacío y Pi en reposo: ojos cerrados bajos y tres «z» en su ciclo. Aquí se congela un instante.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-dormida" width="256" height="256"/></svg></div></details>
+<details><summary>Primera entrada de texto</summary><p>Primero se adelanta un ojo; luego el susto, la sacudida con pestañeo y la base. Los 2,5 s originales no cambian. Una flecha no despierta a Stela.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-entornada" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-susto" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pestaneo" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>Redacción</summary><p>Hay texto en el borrador, no una llamada. Se conserva la mirada despierta: ni escribir ni abrir el Panel envían el mensaje.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>Concentración</summary><p>Ojos estrechos y placas en vaivén. No hay icono central. No se escoge una mirada nueva: el dibujo es el centro de la oscilación.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Una herramienta</summary><p>Dos luces flanquean el icono en miel. En el editor solo giran las placas: una vuelta cada 0,75 s. Aquí se muestra un fotograma.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_read" width="256" height="256"/></svg></div></details>
+<details><summary>Consecutivas</summary><p>Leer memoria seguido de guardar: cambiar solo el signo, nunca colar Pensando ni volver a arrancar el giro.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_read" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_save" width="256" height="256"/></svg></div></details>
+<details><summary>Llamada muy breve</summary><p>Si termina antes del siguiente dibujo, la tarjeta deja constancia. No prolongar el icono de una herramienta que ya acabó.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_web_read" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Dos llamadas simultáneas</summary><p>Dos llamadas reales, un hueco en la cara. Stela muestra la primera que empezó; cuando termina, pasa a la siguiente que siga activa. Las dos se ven en sus tarjetas.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_web_search" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_save" width="256" height="256"/></svg></div></details>
+<details><summary>Hija de Codemode</summary><p>Stela muestra la primera hija activa; cuando no queda ninguna, vuelve a Codemode solo si sigue activo. Solo con ID de llamada y de padre, nunca interpretando el script.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-codemode" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_read" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-codemode" width="256" height="256"/></svg></div></details>
+<details><summary>Herramienta sin tarjeta propia</summary><p>Sin dibujo específico se mantiene concentración. La tarjeta nativa explica la llamada; no se le presta el icono de otra herramienta.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Ayudante en paralelo</summary><p>Delegar ocupa el centro solo durante esa llamada. Que el hijo esté en cola, ejecutándose o cancelándose no significa que el padre espere.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_tasks_delegate" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Espera efectiva de ayudante</summary><p>Ojos abiertos, ambos hacia el aviso. Reservado al tramo en que el padre está detenido en waitForIdle; una lista de tareas activas no basta.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-espera" width="256" height="256"/></svg></div></details>
+<details><summary>Decisión en esta sesión</summary><p>Una pregunta local que requiere a la persona sostiene la mirada asimétrica. No se muestra una marca de aprobación ni se contesta por la persona.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-local" width="256" height="256"/></svg></div></details>
+<details><summary>Pregunta en otra PRIMARY</summary><p>Un vistazo solo si Stela está libre. Al redactar o trabajar no se reemplaza la cara. Abrir el origen no responde ni concede permiso.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-remota" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>Acuse o resultado recibido</summary><p>Un acuse no prueba lectura. Un resultado recibido puede ser parcial; su entrega no acredita integración ni éxito. No hay una llamada nueva.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Operación denegada</summary><p>Si existió una decisión local, termina su atención. Una denegación no se representa como escritura ni como éxito; queda en la tarjeta.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-local" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Error de una llamada</summary><p>Retirar el pictograma de la llamada que falló. Si el encargo continúa, vuelve a pensar. El fallo se mantiene en texto; no se añade un gesto de castigo.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-bash" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Parcial o guardado sin confirmar</summary><p>El icono identifica el intento, no el recibo. Mantener el aviso de parcial o sin confirmar; sin tic de éxito ni reintento automático.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_memory_save" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Abortar no es cancelar un hijo</summary><p>La herramienta de cancelar tiene un icono mientras se llama. Abortar el encargo con Esc no la invoca: se retira el signo en curso y se vuelve al borrador.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-ss_tasks_cancel" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>El encargo continúa</summary><p>Si no hay herramienta activa pero el encargo sigue, reaparece Pensando. Un fin de turno o de llamada no basta para declarar reposo.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#p-ss-read" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-pensar" width="256" height="256"/></svg></div></details>
+<details><summary>Fin del encargo</summary><p>Son alternativas, no una secuencia: dormir si el borrador está vacío; cara despierta si queda texto. El cierre no es prueba de éxito.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-dormida" width="256" height="256"/></svg><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>Clic en el Panel</summary><p>El clic abre o cierra el Panel y conserva el borrador. No ejecuta una herramienta ni dispara un gesto nuevo.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+<details><summary>Cambio de sesión o rama</summary><p>No arrastrar llamadas pendientes a otra sesión. Navegar, cambiar de modelo o compactar no crea un icono nuevo de herramienta.</p><div class="secuencia"><svg class="dib" aria-hidden="true" width="72" height="72" viewBox="0 0 256 256"><use href="#estado-base" width="256" height="256"/></svg></div></details>
+</section></noscript>
+<section id="herramientas" aria-label="Herramientas"><div class="selector"><label for="herr">Acción</label><select id="herr"></select><span class="flechas"><button id="ant" title="Acción anterior" aria-label="Acción anterior">←</button><button id="sig" title="Acción siguiente" aria-label="Acción siguiente">→</button></span></div>
+<div class="identidad"><span id="grupo" class="ceja"></span><h2 id="nombre"></h2><code id="tecnico"></code></div><div id="muestra-actual"></div>
+<p class="leyenda">Miel (#F1D29D) es la tinta del editor. Las otras tintas y la vista en gris solo cambian esta página. La etiqueta de la tarjeta sigue identificando la acción.</p>
+<details id="muestrario" open><summary>Los 23 iconos sin la mascota</summary><p class="sutil">Elige un icono para verlo sobre la cara de Stela.</p><div id="grilla"></div></details></section>
+<section id="casos" aria-label="Situaciones" hidden><div class="selector"><label for="situ">Situación</label><select id="situ"></select><span class="flechas"><button id="ant-c" aria-label="Situación anterior">←</button><button id="sig-c" aria-label="Situación siguiente">→</button></span></div><article class="situacion" id="situacion"></article><p class="aclaracion">Los signos turquesa son de la leyenda, no se añaden a la cara. Las viñetas son estáticas: no se han cambiado el despertar, la oscilación ni el giro.</p></section>
+<p id="avisar" role="status"></p><footer class="pie">Estudio local · Catálogo de tarjetas de StelaShell, no lista de permisos. Los controles cambian la muestra: no leen ni guardan memoria, no envían mensajes y no ejecutan herramientas.</footer></main>
+<script>
+const tools=[
+  {"id":"read","f":"Archivos","title":"Leer archivo","ss":["Gafas","Dos lentes unidas por un solo puente."]},
+  {"id":"edit","f":"Archivos","title":"Editar archivo","ss":["Lápiz","Una punta oblicua y un corte ancho en el cabo."]},
+  {"id":"write","f":"Archivos","title":"Escribir archivo","ss":["Plumín","El corte central abre la punta ancha de la pluma."]},
+  {"id":"bash","f":"Terminal","title":"Ejecutar comando","ss":["Prompt","Un chevrón seguido de la línea del cursor."]},
+  {"id":"codemode","f":"Codemode","title":"Ejecutar Codemode","ss":["Código","Dos ángulos que se miran y una barra inclinada."]},
+  {"id":"ss_memory_read","f":"Memoria","title":"Leer memoria","ss":["Llave","El aro y los dos dientes abren el recuerdo."]},
+  {"id":"ss_memory_save","f":"Memoria","title":"Guardar memoria","ss":["Chincheta","Fijar un recuerdo: cabeza ancha, cuello y una única punta."]},
+  {"id":"ss_knowledge_sources","f":"Conocimiento","title":"Ver fuentes","ss":["Afluentes","Tres orígenes se juntan en un tronco."]},
+  {"id":"ss_knowledge_list","f":"Conocimiento","title":"Listar notas","ss":["Índice","Tres renglones escalonados con la misma entrada."]},
+  {"id":"ss_knowledge_read","f":"Conocimiento","title":"Leer nota","ss":["Lámpara de lectura","Pantalla inclinada, brazo y pie para consultar una nota."]},
+  {"id":"ss_knowledge_create","f":"Conocimiento","title":"Crear nota","ss":["Alta","Una cruz de brazos gruesos: una nota que se añade."]},
+  {"id":"ss_knowledge_update","f":"Conocimiento","title":"Actualizar nota","ss":["Revisión","Dos flechas abiertas se pasan el turno alrededor del centro."]},
+  {"id":"ss_knowledge_rename","f":"Conocimiento","title":"Renombrar nota","ss":["Etiqueta","Una etiqueta horizontal; su ojal perfora la punta."]},
+  {"id":"ss_web_search","f":"Web","title":"Buscar en la web","ss":["Lupa","Un círculo grande con un solo mango diagonal."]},
+  {"id":"ss_web_read","f":"Web","title":"Leer página","ss":["Globo en su pie","La esfera terrestre se apoya sobre un soporte inclinado."]},
+  {"id":"ss_sessions_list","f":"Sesiones","title":"Listar sesiones","ss":["Conversaciones","Dos burbujas con colas en lados diferentes."]},
+  {"id":"ss_sessions_send","f":"Sesiones","title":"Enviar mensaje","ss":["Avión de papel","Un pliegue abierto se dirige hacia la otra sesión."]},
+  {"id":"ss_tasks_delegate","f":"Ayudantes","title":"Delegar tarea","ss":["Repartir","Un camino se abre en dos puntas de flecha."]},
+  {"id":"ss_tasks_cancel","f":"Ayudantes","title":"Cancelar tarea","ss":["Tijeras","Dos hojas abiertas cortan el encargo, sin fingir su resultado."]},
+  {"id":"ss_images_generate","f":"Imágenes","title":"Generar imagen","ss":["Destello","Una estrella de cuatro puntas y una chispa en el margen."]},
+  {"id":"ss_images_generate_with_references","f":"Imágenes","title":"Generar con referencias","ss":["Muestrario y destello","Dos muestras en abanico alimentan una chispa grande a la derecha."]},
+  {"id":"ss_images_edit","f":"Imágenes","title":"Editar imagen","ss":["Brocha","Mango vertical y cerdas anchas: no comparte la diagonal del lápiz de archivo."]},
+  {"id":"ss_images_save","f":"Imágenes","title":"Guardar imagen","ss":["Descarga","Una flecha cae a un estante; no implica que la copia ya se guardó."]}
+];
+const cases=[
+  {"id":"base","group":"Borrador y encargo","title":"Calma de referencia","label":"Base publicada","frames":["c:base"],"note":"Luz de sonda · REF de 01A. Dos óvalos de luz lisa, sin pictograma ni boca."},
+  {"id":"reposo","group":"Borrador y encargo","title":"Reposo","label":"En el editor · 3,2 s","frames":["c:dormida"],"note":"Borrador vacío y Pi en reposo: ojos cerrados bajos y tres «z» en su ciclo. Aquí se congela un instante."},
+  {"id":"despertar","group":"Borrador y encargo","title":"Primera entrada de texto","label":"En el editor · 2,5 s","frames":["c:entornada","c:susto","c:pestaneo","c:base"],"note":"Primero se adelanta un ojo; luego el susto, la sacudida con pestañeo y la base. Los 2,5 s originales no cambian. Una flecha no despierta a Stela."},
+  {"id":"redaccion","group":"Borrador y encargo","title":"Redacción","label":"Sin herramienta","frames":["c:base"],"note":"Hay texto en el borrador, no una llamada. Se conserva la mirada despierta: ni escribir ni abrir el Panel envían el mensaje."},
+  {"id":"pensando","group":"Borrador y encargo","title":"Concentración","label":"En el editor · vaivén","frames":["c:pensar"],"note":"Ojos estrechos y placas en vaivén. No hay icono central. No se escoge una mirada nueva: el dibujo es el centro de la oscilación."},
+  {"id":"herramienta","group":"Llamadas","title":"Una herramienta","label":"En el editor · giro","frames":["c:pensar","t:ss_memory_read"],"note":"Dos luces flanquean el icono en miel. En el editor solo giran las placas: una vuelta cada 0,75 s. Aquí se muestra un fotograma."},
+  {"id":"cadena","group":"Llamadas","title":"Consecutivas","label":"Sin pausa entre iconos","frames":["t:ss_memory_read","t:ss_memory_save"],"note":"Leer memoria seguido de guardar: cambiar solo el signo, nunca colar Pensando ni volver a arrancar el giro."},
+  {"id":"breve","group":"Llamadas","title":"Llamada muy breve","label":"Sin duración mínima","frames":["t:ss_web_read","c:pensar"],"note":"Si termina antes del siguiente dibujo, la tarjeta deja constancia. No prolongar el icono de una herramienta que ya acabó."},
+  {"id":"simultaneas","group":"Llamadas","title":"Dos llamadas simultáneas","label":"Primera activa","frames":["t:ss_web_search","t:ss_memory_save"],"note":"Dos llamadas reales, un hueco en la cara. Stela muestra la primera que empezó; cuando termina, pasa a la siguiente que siga activa. Las dos se ven en sus tarjetas."},
+  {"id":"anidada","group":"Llamadas","title":"Hija de Codemode","label":"Hija mientras esté activa","frames":["t:codemode","t:ss_memory_read","t:codemode"],"note":"Stela muestra la primera hija activa; cuando no queda ninguna, vuelve a Codemode solo si sigue activo. Solo con ID de llamada y de padre, nunca interpretando el script."},
+  {"id":"sin-tarjeta","group":"Llamadas","title":"Herramienta sin tarjeta propia","label":"Sin símbolo inventado","frames":["c:pensar"],"note":"Sin dibujo específico se mantiene concentración. La tarjeta nativa explica la llamada; no se le presta el icono de otra herramienta."},
+  {"id":"ayudante-paralelo","group":"Ayudantes y atención","title":"Ayudante en paralelo","label":"El padre sigue trabajando","frames":["t:ss_tasks_delegate","c:pensar"],"note":"Delegar ocupa el centro solo durante esa llamada. Que el hijo esté en cola, ejecutándose o cancelándose no significa que el padre espere."},
+  {"id":"espera-real","group":"Ayudantes y atención","title":"Espera efectiva de ayudante","label":"Caso para estudiar","frames":["c:espera"],"note":"Ojos abiertos, ambos hacia el aviso. Reservado al tramo en que el padre está detenido en waitForIdle; una lista de tareas activas no basta."},
+  {"id":"atencion-local","group":"Ayudantes y atención","title":"Decisión en esta sesión","label":"Caso para estudiar","frames":["c:local"],"note":"Una pregunta local que requiere a la persona sostiene la mirada asimétrica. No se muestra una marca de aprobación ni se contesta por la persona."},
+  {"id":"pregunta-remota","group":"Ayudantes y atención","title":"Pregunta en otra PRIMARY","label":"Aviso, no bloqueo local","frames":["c:remota","c:base"],"note":"Un vistazo solo si Stela está libre. Al redactar o trabajar no se reemplaza la cara. Abrir el origen no responde ni concede permiso."},
+  {"id":"entrega","group":"Ayudantes y atención","title":"Acuse o resultado recibido","label":"Evidencia, no atención","frames":["c:pensar"],"note":"Un acuse no prueba lectura. Un resultado recibido puede ser parcial; su entrega no acredita integración ni éxito. No hay una llamada nueva."},
+  {"id":"denegada","group":"Salida y límites","title":"Operación denegada","label":"No equivale a ejecución","frames":["c:local","c:pensar"],"note":"Si existió una decisión local, termina su atención. Una denegación no se representa como escritura ni como éxito; queda en la tarjeta."},
+  {"id":"error","group":"Salida y límites","title":"Error de una llamada","label":"No define todo el encargo","frames":["t:bash","c:pensar"],"note":"Retirar el pictograma de la llamada que falló. Si el encargo continúa, vuelve a pensar. El fallo se mantiene en texto; no se añade un gesto de castigo."},
+  {"id":"parcial","group":"Salida y límites","title":"Parcial o guardado sin confirmar","label":"No darlo por guardado","frames":["t:ss_memory_save","c:pensar"],"note":"El icono identifica el intento, no el recibo. Mantener el aviso de parcial o sin confirmar; sin tic de éxito ni reintento automático."},
+  {"id":"cancelacion","group":"Salida y límites","title":"Abortar no es cancelar un hijo","label":"Sin gesto de victoria","frames":["t:ss_tasks_cancel","c:base"],"note":"La herramienta de cancelar tiene un icono mientras se llama. Abortar el encargo con Esc no la invoca: se retira el signo en curso y se vuelve al borrador."},
+  {"id":"continuacion","group":"Salida y límites","title":"El encargo continúa","label":"Recuperar concentración","frames":["t:read","c:pensar"],"note":"Si no hay herramienta activa pero el encargo sigue, reaparece Pensando. Un fin de turno o de llamada no basta para declarar reposo."},
+  {"id":"cierre","group":"Salida y límites","title":"Fin del encargo","label":"Sin festejo","frames":["c:dormida","c:base"],"note":"Son alternativas, no una secuencia: dormir si el borrador está vacío; cara despierta si queda texto. El cierre no es prueba de éxito."},
+  {"id":"panel","group":"Salida y límites","title":"Clic en el Panel","label":"Interacción, no trabajo","frames":["c:base"],"note":"El clic abre o cierra el Panel y conserva el borrador. No ejecuta una herramienta ni dispara un gesto nuevo."},
+  {"id":"contexto","group":"Salida y límites","title":"Cambio de sesión o rama","label":"Limpiar la presentación","frames":["c:base"],"note":"No arrastrar llamadas pendientes a otra sesión. Navegar, cambiar de modelo o compactar no crea un icono nuevo de herramienta."}
+];
+const $=i=>document.getElementById(i), ns='http://www.w3.org/2000/svg';
+const el=(t,c='',s='')=>{const a=document.createElement(t);if(c)a.className=c;if(s)a.textContent=s;return a};
+function art(ref,size,frame,alt){const s=document.createElementNS(ns,'svg'),u=document.createElementNS(ns,'use'),b=frame?256:24;s.setAttribute('viewBox',`0 0 ${b} ${b}`);s.setAttribute('class','dib');for(const k of ['width','height']){s.setAttribute(k,size);u.setAttribute(k,b);}u.setAttribute('href','#'+ref);s.append(u);if(alt){s.setAttribute('role','img');s.setAttribute('aria-label',alt)}else s.setAttribute('aria-hidden','true');return s;}
+function grouped(sel,rows,group,label){for(const fam of new Set(rows.map(r=>r[group]))){const g=el('optgroup');g.label=fam;for(const r of rows.filter(r=>r[group]===fam)){const opt=el('option','',r[label]);opt.value=r.id;g.append(opt)}sel.append(g)}}
+grouped($('herr'),tools,'f','title');grouped($('situ'),cases,'group','title');const byID=new Map(tools.map(t=>[t.id,t]));
+function figure(ref,size,pose,caption,description){const f=el('figure');f.append(art(ref,size,pose,description),el('figcaption','',caption));return f;}
+function drawTool(){
+  const t=byID.get($('herr').value),[name,note]=t.ss;
+  $('grupo').textContent=t.f;$('nombre').textContent=t.title;$('tecnico').textContent=t.id;
+  const card=el('article','tarjeta'),panel=el('div','muestras'),p='p-ss-'+t.id;
+  card.append(el('div','ceja','StelaShell · Instrumentos'),el('h3','',name),el('p','',note));
+  panel.append(figure('i-ss-'+t.id,44,false,'Detalle del icono',name),figure(p,72,true,'Stela · 72 px',name+' en Stela'));
+  card.append(panel);$('muestra-actual').replaceChildren(card);
+  for(const b of document.querySelectorAll('button.ficha'))b.setAttribute('aria-pressed',String(b.dataset.id===t.id));
+  $('avisar').textContent=t.f+' · '+t.title;
+}
+function iconIndex(){for(const family of new Set(tools.map(t=>t.f))){const box=el('div','fichas');for(const t of tools.filter(q=>q.f===family)){const b=el('button','ficha');b.type='button';b.dataset.id=t.id;b.setAttribute('aria-label',t.title+', ver el icono en Stela');b.append(art('i-ss-'+t.id,27,false),el('span','',t.title));b.addEventListener('click',()=>{$('herr').value=t.id;drawTool();$('herr').focus({preventScroll:true});$('herramientas').scrollIntoView({block:'start'});});box.append(b)}$('grilla').append(el('h3','familia',family),box)}}
+const cNames={base:'Base',dormida:'Dormida',entornada:'Primer ojo',susto:'Sobresalto',pestaneo:'Sacudida y pestañeo',pensar:'Pensando',espera:'Espera efectiva',local:'Pregunta local',remota:'Vistazo al aviso'};
+function sequence(frames,join){const row=el('div','secuencia');for(const [i,fr] of frames.entries()){const state=fr.startsWith('c:'),key=fr.slice(2),caption=state?cNames[key]:byID.get(key).title;if(i)row.append(el('span','paso',join));const fig=figure(state?'estado-'+key:'p-ss-'+key,72,true,caption,caption);fig.className='fotograma';row.append(fig);}return row;}
+function drawCase(){const r=cases.find(c=>c.id===$('situ').value),wrap=$('situacion'),hd=el('header','titulo-caso'),h=el('div');h.append(el('span','condicion',r.label),el('h2','',r.title));hd.append(art('clave-'+r.id,34,false,'Marca de leyenda'),h);const nodes=[hd,el('p','',r.note)];const join=r.id==='simultaneas'?'+':r.id==='cierre'?'o':r.id==='cancelacion'?'≠':'→';
+ if(r.id==='simultaneas')nodes.push(el('div','ceja','Ejemplo · buscar empezó antes y luego se solicitó guardar'));
+ nodes.push(sequence(r.frames,join));
+ if(r.id==='simultaneas')nodes.push(el('p','', 'Buscar en la web aparece primero porque empezó antes. Stela nunca apila dos iconos en la cara.'));
+ wrap.replaceChildren(...nodes);$('avisar').textContent=r.title;
+}
+function section(which){const tc=which==='casos';$('casos').hidden=!tc;$('herramientas').hidden=tc;$('p-casos').setAttribute('aria-pressed',String(tc));$('p-herramientas').setAttribute('aria-pressed',String(!tc));tc?drawCase():drawTool()}
+function move(sel,fn,d){const q=$(sel);q.selectedIndex=(q.selectedIndex+d+q.options.length)%q.options.length;fn()}
+$('p-casos').addEventListener('click',()=>section('casos'));$('p-herramientas').addEventListener('click',()=>section('herramientas'));$('herr').addEventListener('change',drawTool);$('situ').addEventListener('change',drawCase);$('ant').onclick=()=>move('herr',drawTool,-1);$('sig').onclick=()=>move('herr',drawTool,1);$('ant-c').onclick=()=>move('situ',drawCase,-1);$('sig-c').onclick=()=>move('situ',drawCase,1);for(const radio of document.querySelectorAll('[name=tinta]'))radio.addEventListener('change',()=>{if(radio.checked)document.documentElement.style.setProperty('--tinta',radio.value)});$('gris').onchange=()=>$('gris').checked?document.body.classList.add('gris'):document.body.classList.remove('gris');
+iconIndex();$('herr').value='ss_memory_read';$('situ').value='reposo';const hash=location.hash.slice(1);if(byID.has(hash))$('herr').value=hash;if(hash.startsWith('caso-')&&cases.some(r=>r.id===hash.slice(5)))$('situ').value=hash.slice(5);section(hash==='casos'||hash.startsWith('caso-')?'casos':'herramientas');
+</script></body></html>

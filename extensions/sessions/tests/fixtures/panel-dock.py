@@ -3,6 +3,8 @@ import os
 import re
 import unicodedata
 from activity_fixture import workspace
+from draft_rows import draft_row_start
+from kitty_portrait import without_images
 from terminal_fixture import Terminal, has
 
 
@@ -38,6 +40,7 @@ def click(t, row, col):
 def check(protocol):
     kitty = protocol == 'kitty'
     with workspace() as (root, profile):
+        (profile/'settings.json').write_text('{"editorPaddingX":0}')
         env = {'HOME': str(root), 'TMPDIR': str(root), 'PATH': os.environ['PATH'], 'TERM': 'xterm-256color',
                'PI_OFFLINE': '1', 'PI_CODING_AGENT_DIR': str(profile), 'PI_IMAGE_PROTOCOL': protocol}
         t = Terminal(root, env, 'dock', 'Stela')
@@ -60,17 +63,26 @@ def check(protocol):
             frame(draft, lambda ls: has(ls, draft)); t.key(b'\x05')
 
             width = 38; t.size(width)
-            dense = 'z' * 34 + '界'  # 36 cells fit Pi's native 38-column editor without rewrapping.
-            more = '\n' + '─' * 32 + '\nsegunda\ntercera\n' + dense
+            divider, dense = '─' * 32, 'z' * 34 + '界'  # 36 cells, counting the CJK character as two.
+            # At width 38 there are 28 text cells beside Stela (38 - 8 - 1 - 1), or 37 without graphics.
+            divider_rows = ['─' * 28, '─' * 4] if kitty else [divider]
+            dense_rows = ['z' * 28, 'z' * 6 + '界'] if kitty else [dense]
+            visible = [draft, *divider_rows, 'segunda', 'tercera', *dense_rows]
+            more = '\n' + divider + '\nsegunda\ntercera\n' + dense
             t.paste(more); draft += more
-            lines = frame(draft, lambda ls: has(ls, dense) and has(ls, draft.split('\n')[0]))
-            anchor, _, end = geometry(lines, width, kitty)
-            first = next(i for i, s in enumerate(lines) if draft.split('\n')[0] in s)
-            assert end - first > short_span and has(lines, '─' * 32)
-            assert anchor > next(i for i, s in enumerate(lines) if dense in s)
+            lines = frame(draft, lambda ls: draft_row_start(ls, visible) is not None)
+            anchor, col, end = geometry(lines, width, kitty)
+            first = draft_row_start(lines, visible); last = first + len(visible) - 1
+            assert end - first > short_span
+            if kitty:
+                assert (col, end - anchor + 1) == (width - 9, 4) and anchor <= last <= end
+                assert all(cells(without_images(s).rstrip()) <= col for s in lines[anchor:last + 1])
+            else:
+                assert anchor > last  # The text button moves below a full row; the draft still gets its full width.
             # Tapping the upper-right margin must not open the panel or move the cursor.
             click(t, first - 1, width - 2); t.key(b'!'); draft += '!'
-            frame(draft, lambda ls: has(ls, dense + '!') and not has(ls, 'Panel · [Cerrar'))
+            typed_rows = [*dense_rows[:-1], dense_rows[-1] + '!']
+            frame(draft, lambda ls: draft_row_start(ls, typed_rows) is not None and not has(ls, 'Panel · [Cerrar'))
 
             for start in (0, 7):
                 add = ''.join('\nlinea-' + str(i) for i in range(start, start + 7))
@@ -82,14 +94,16 @@ def check(protocol):
             t.key(b'\x1b'); frame(draft, lambda ls: has(ls, 'linea-13'))
             for _ in range(16):
                 t.key(b'\x1b[A')
-            frame(draft, lambda ls: has(ls, '↓') and has(ls, dense))
+            frame(draft, lambda ls: has(ls, '↓') and draft_row_start(ls, typed_rows) is not None)
 
-            t.key(b'\x03'); frame('', lambda ls: not has(ls, dense))
-            # At 20 columns even the text control needs space below this slash argument.
+            t.key(b'\x03'); frame('', lambda ls: draft_row_start(ls, typed_rows) is None)
+            # At 20 columns the argument wraps with Kitty, but the actual full-width suggestion is still clickable.
             width = 20; t.size(width); t.key(b'/model determ')
             lines = frame('/model determ', lambda ls: any(s.lstrip().startswith('→ ') for s in ls))
             _, _, end = geometry(lines, width, kitty)
-            assert lines[end + 1].lstrip().startswith('→ ')
+            prompt_rows = ['/model', 'determ'] if kitty else ['/model determ']
+            assert draft_row_start(lines, prompt_rows) is not None
+            assert lines[end + 1].lstrip().startswith('→ deterministic')
             click(t, end + 1, 3)
             frame('/model ss-fixture/deterministic', lambda ls: not any(s.lstrip().startswith('→ ') for s in ls))
         finally:
