@@ -11,7 +11,8 @@ For a new development session, consult the host-selected Brain Memory for curren
 | File | Purpose |
 | --- | --- |
 | `extensions/method/assets/method.md` | FARO's agent-facing instructions, in English. |
-| `extensions/method/index.ts` | Loads FARO, appends it to the incoming system prompt, and provides lifecycle-based reminders to consult the selected Brain Memory, without file fallback or automatic import. |
+| `extensions/method/assets/chat-response.md` | StelaShell's chat writing convention: lead with the answer and structure the rest only as needed. |
+| `extensions/method/index.ts` | Appends FARO and, for the primary agent, the separate chat convention to Pi's system prompt. Provides lifecycle-based Brain Memory reminders without file fallback or automatic import. |
 | `extensions/presentation.ts` | Short Spanish headings for the standalone extensions. |
 | `extensions/blocks/` | TUI tool cards, loaded by the primary Sessions entry: full-width blue and purple cards with detail directly below the heading, wrapping paths and explicit notices. Codemode and grouped reads have distinct fills; expanded results (`Ctrl+O`) keep the same background. See [tool rows and Codemode](extensions/sessions/README.md#compact-tool-rows). |
 | `extensions/subagents/index.ts` | Registers delegation/cancellation, child read restrictions and session-bound result delivery. |
@@ -30,7 +31,7 @@ For a new development session, consult the host-selected Brain Memory for curren
 | `extensions/images/` | Use natural requests to generate from text, create with 1–3 PNG references, edit a photo, or correct a preview in the same chat. Sending an image with an image operation authorizes the transfer to OpenAI via Codex, without a second prompt. Save only the approved preview to `media/images/`, including after resuming the same session. See [usage, login and limits](extensions/images/README.md). |
 | `package.json` / `package-lock.json` | Seven extension entry points, test/helper-build commands, exact root HTML dependencies and the pinned Codex SDK runtime. |
 
-The method extension supplies instructions; it does not enforce permissions, Git restrictions, or agent behavior. Changes to the Markdown require reloading the extension. The user's configuration report and source checks remain distinct from independently observed live behavior.
+The method extension supplies instructions; it does not enforce permissions, Git restrictions, or agent behavior. The chat convention guides human-facing replies without rewriting output, requiring fixed headings, or changing tool cards or `ss-helper` reports. Changes to the Markdown require reloading the extension. The user's configuration report and source checks remain distinct from independently observed live behavior.
 
 ## Integrated web extension
 

@@ -9,6 +9,11 @@ export default function faroMethod(pi: ExtensionAPI) {
     throw new Error("FARO method file is empty");
   }
 
+  const chatResponse = process.env.STELA_SUBAGENT_CHILD ? undefined :
+    readFileSync(new URL("./assets/chat-response.md", import.meta.url), "utf8").trim();
+  if (chatResponse === "") throw new Error("StelaShell chat response convention is empty");
+  const instructions = chatResponse ? `${method}\n\n${chatResponse}` : method;
+
   // Marks a pending reminder, not a confirmed Brain read or a permission grant.
   let recoveryReason: string | undefined = "extension loaded";
 
@@ -18,7 +23,7 @@ export default function faroMethod(pi: ExtensionAPI) {
 
   pi.on("before_agent_start", (event) => {
     return {
-      systemPrompt: `${event.systemPrompt}\n\n${method}`,
+      systemPrompt: `${event.systemPrompt}\n\n${instructions}`,
     };
   });
 

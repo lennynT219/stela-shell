@@ -1,11 +1,12 @@
 import type { AssistantMessageComponent, ExtensionAPI, Theme, ThemeBg, ThemeColor, UserMessageComponent } from "@earendil-works/pi-coding-agent";
-import type { Color, Markdown } from "@earendil-works/pi-tui";
+import type { Color, Container, Markdown } from "@earendil-works/pi-tui";
 import { replyGradient, replyLayout } from "./reply-edge.ts";
 
 type Colors = Pick<typeof import("@earendil-works/pi-tui"), "backgroundAnsi" | "foregroundAnsi" | "parseColor" | "colorToRgb" | "mixColors" | "indexedColor">;
 type Drawing = Colors & Pick<typeof import("@earendil-works/pi-tui"), "Container" | "Markdown" | "stripTerminalSequences">;
 type Hosts = { Theme: typeof Theme; UserMessageComponent: typeof UserMessageComponent; AssistantMessageComponent: typeof AssistantMessageComponent };
 type Surface = "user" | "assistant";
+type RenderBlock = (this: Markdown, block: unknown, token: { type: string; depth?: number }, ...args: unknown[]) => unknown;
 const GOLD = "#FEC90A";
 const EYES = ["#299DF0", "#4DCFFF", "#8CEAFF"];
 const MIN_CONTRAST = 4.5;
@@ -102,32 +103,48 @@ export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme
   const markdownRender = markdown && Object.getOwnPropertyDescriptor(markdown,"render");
   const oldMarkdown = markdownRender?.writable && typeof markdownRender.value === "function" ? markdown.render : undefined;
   const layout = getTheme && oldMarkdown && ui.Container && ui.stripTerminalSequences ? replyLayout(ui,oldMarkdown) : undefined;
+  // The Markdown theme callback doesn't receive the heading level. Read it from Pi's parsed
+  // top-level block, leaving its inline formatting, wrapping, and Markdown source to Pi.
+  const blockRender = markdown && Object.getOwnPropertyDescriptor(markdown,"renderBlock");
+  const oldBlock = blockRender?.writable && typeof blockRender.value === "function" ? blockRender.value as RenderBlock : undefined;
   let reply: ReadonlyMap<Markdown, readonly string[]> | undefined;
+  let replyBody: Container | undefined, subtitle = false;
   function drawMarkdown(this: Markdown, width: number) {
     return reply?.get(this) ?? oldMarkdown!.call(this,width);
   }
+  function drawBlock(this: Markdown, block: unknown, token: Parameters<RenderBlock>[1], ...args: unknown[]) {
+    const depth = token?.depth;
+    if (token?.type !== "heading" || typeof depth !== "number" || depth < 2 || depth > 6 || !replyBody?.children.includes(this)) {
+      return oldBlock!.call(this,block,token,...args);
+    }
+    const previous = subtitle;
+    subtitle = true;
+    try { return oldBlock!.call(this,block,token,...args); }
+    finally { subtitle = previous; }
+  }
   const render = (original: (width: number) => readonly string[], kind: Surface) =>
     function (this: UserMessageComponent | AssistantMessageComponent, width: number) {
-      const previous = surface, previousReply = reply;
-      surface = kind; reply = undefined;
+      const previous = surface, previousReply = reply, previousBody = replyBody, previousSubtitle = subtitle;
+      surface = kind; reply = undefined; replyBody = undefined; subtitle = false;
       try {
-        const body = layout && kind === "assistant" && width >= 12 && this.children.length === 1 ? this.children[0] : undefined;
-        if (layout && body instanceof ui.Container) {
+        const body = kind === "assistant" && this.children.length === 1 ? this.children[0] : undefined;
+        if (body && ui.Container && body instanceof ui.Container) {
+          replyBody = body;
           // Pi 1.7 passes its outputPad to reply Markdown. An unknown layout gets native, unboxed text.
-          const pad = Reflect.get(this,"outputPad");
-          if (Number.isSafeInteger(pad) && pad >= 0 && width - Math.max(2,pad) - pad >= 8) {
+          const pad = layout && width >= 12 ? Reflect.get(this,"outputPad") : undefined;
+          if (layout && Number.isSafeInteger(pad) && pad >= 0 && width - Math.max(2,pad) - pad >= 8) {
             reply = layout(body.children,width,pad,palette(getTheme!()).edge);
           }
         }
         return original.call(this,width);
-      } finally { surface = previous; reply = previousReply; }
+      } finally { surface = previous; reply = previousReply; replyBody = previousBody; subtitle = previousSubtitle; }
     };
   const [oldUser,oldAssistant,oldFg,oldBg] = [user.render,assistant.render,theme.fg,theme.bg] as const;
   const drawUser = render(oldUser,"user"), drawAssistant = render(oldAssistant,"assistant");
   function styledFg(this: Theme, token: ThemeColor, text: string) {
     if (!surface) return oldFg.call(this,token,text);
+    if (token === "mdCode" || token === "mdLink" || (token === "mdHeading" && subtitle)) return ramp(text,palette(this)[surface].blue);
     if (token === "mdHeading") return palette(this)[surface].heading + text + fgReset;
-    if (token === "mdCode" || token === "mdLink") return ramp(text,palette(this)[surface].blue);
     if (surface === "user" && token === "userMessageText") {
       const ink = palette(this).userInk;
       if (ink) return ink + text + fgReset;
@@ -139,13 +156,17 @@ export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme
   }
   user.render = drawUser; assistant.render = drawAssistant; theme.fg = styledFg; theme.bg = styledBg;
   if (layout) markdown.render = drawMarkdown;
+  if (oldBlock) Object.defineProperty(markdown,"renderBlock",{ ...blockRender, value: drawBlock });
   return () => {
     if (user.render === drawUser) user.render = oldUser;
     if (assistant.render === drawAssistant) assistant.render = oldAssistant;
     if (theme.fg === styledFg) theme.fg = oldFg;
     if (theme.bg === styledBg) theme.bg = oldBg;
     if (layout && markdown.render === drawMarkdown) markdown.render = oldMarkdown!;
-    surface = undefined; reply = undefined;
+    if (oldBlock && Object.getOwnPropertyDescriptor(markdown,"renderBlock")?.value === drawBlock) {
+      Object.defineProperty(markdown,"renderBlock",blockRender!);
+    }
+    surface = undefined; reply = undefined; replyBody = undefined; subtitle = false;
   };
 }
 
