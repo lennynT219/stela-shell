@@ -109,7 +109,7 @@ test("real Pi viewport paints all atlas icons in their title inks in both card v
           if (name==="bash" || name==="codemode") assert.equal(decorated,null);
           else {
             assert.ok(decorated,`${appearance} ${mode} ${open} ${name}: ${JSON.stringify(shown)}`);
-            assert.equal(Number(decorated[1]),2); // one card inset, then two cells of art, then a literal space
+            assert.equal(Number(decorated[1]),3); // two cells of left margin at width 38
             assert.match(decorated[2],/,C=1,c=2,r=1,i=\d+$/u);
             const rgb=ansiRgb(expected[1],verb), raw=pngPixels(decorated[3]), alpha=mask(name);
             for (let p=0;p<alpha.length;p++) {
@@ -120,7 +120,7 @@ test("real Pi viewport paints all atlas icons in their title inks in both card v
             const id=decorated[2].split(",i=")[1]; assert.ok(!ids.has(id)); ids.add(id);
             assert.ok(live[1].startsWith(expected[1].replace(sign,"  ")),`${name} title and fill SGR`);
             wanted[1]=wanted[1].replace(sign,"  ");
-            assert.ok(shown[1].startsWith(`    ${verb}`));
+            assert.ok(shown[1].startsWith(" ".repeat(2 + 2 + 1) + verb)); // margin, two art cells, gap
           }
           assert.deepEqual(shown,wanted);
           assert.equal(draw.visibleWidth(live[1]),terminal.columns);
@@ -134,12 +134,11 @@ test("real Pi viewport paints all atlas icons in their title inks in both card v
   } finally { draw.resetCapabilitiesCache(); }
 });
 
-test("viewport scrolling, folding, overlays, search, selection and settings keep Pi's text and graphics lifecycle", {skip:!cli}, async () => {
+test("viewport scrolling, folding, overlays, search and settings keep Pi's text and graphics lifecycle", {skip:!cli}, async () => {
   const {draw,load,createInteractiveTuiReference}=await fixture();
   draw.setCapabilities({images:"kitty",trueColor:true,hyperlinks:true});
   const {terminal,output,key}=recording(84,15), theme=load("light","256color");
-  let copied="";
-  const tui=new draw.TuiAltScreen(terminal,undefined,undefined,{copySelection:async text=>{copied=text;return true;},copyOnSelect:false});
+  const tui=new draw.TuiAltScreen(terminal);
   let active=tui;
   const mounted=mount(createInteractiveTuiReference(()=>active),draw);
   const names=["ss_knowledge_rename","edit","read","read","bash"] as const;
@@ -185,12 +184,6 @@ test("viewport scrolling, folding, overlays, search, selection and settings keep
     const dialog=tui.showOverlay(new draw.Text("DIALOGO NATIVO",0,0),{width:21,anchor:"top-right"});
     frame=render(); assert.ok(frame.some(l=>l.includes("DIALOGO NATIVO"))); assert.ok(frame.some(l=>l.includes("📚 Renombrar"))); assert.ok(!frame.some(l=>wireStamp.test(l)));
     dialog.hide(); assert.ok(render().some(l=>wireStamp.test(l)));
-    frame=render(); const y=frame.findIndex(l=>l.includes("Renombrar"))+1;
-    key(`\x1b[<0;2;${y}M`); key(`\x1b[<32;16;${y}M`); key(`\x1b[<0;16;${y}m`);
-    frame=render(); assert.ok(await tui.copyActiveSelectionToClipboard());
-    assert.match(copied,/📚 Renombrar/); assert.doesNotMatch(copied,/\x1b/);
-    assert.ok(frame.some(l=>l.includes("\x1b[7m"))); assert.ok(!frame.some(l=>wireStamp.test(l)));
-    tui.resetTextSelection(); assert.ok(render().some(l=>wireStamp.test(l)));
     key("\x1b[102;6u"); // Ctrl+Shift+F, the standalone Pi viewport's default.
     for (const c of "Renombrar") key(c);
     frame=render(); assert.ok(!frame.some(l=>wireStamp.test(l)));

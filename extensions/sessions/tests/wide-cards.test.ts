@@ -30,7 +30,7 @@ const args={path,edits:[{oldText:"margen = 1",newText:"margen = 3"}]};
 const edit={content:[text("Edición aplicada.")],details:{diff:"- margen = 1\n+ margen = 3"}};
 const memory=(details: object)=>({content:[text(JSON.stringify(details))],details});
 
-test("wide cards: one root separator, symmetric margins, full path and recorded diff before input",onlyWithPi,async()=>{
+test("wide cards: symmetric margins, adjacent detail, full path and recorded diff before input",onlyWithPi,async()=>{
   const f=await host();
   for (const [width,margin] of [[88,3],[38,2]]) for (const [look,mode] of [["dark","truecolor"],["light","256color"]]) {
     f.theme(look,mode);
@@ -41,12 +41,11 @@ test("wide cards: one root separator, symmetric margins, full path and recorded 
       assert.equal(lines[0]," ".repeat(width));assert.equal(lines.at(-1),lines[0]);
       assert.equal(lines[1].indexOf("📄"),margin);assert.ok(lines[1].includes("Archivo editado"));
       assert.equal(f.ui.visibleWidth(lines[1].split(mark)[0]),width-margin-1);
-      assert.equal(lines[2].trim(),"");
       const target=width===88?[path]:["src/interfaz/tarjetas/","espaciado.ts"];
-      assert.deepEqual(lines.slice(3,3+target.length).map(s=>s.trimEnd()),target.map(s=>" ".repeat(margin+3)+s));
-      assert.ok(lines.slice(3,-1).every(l=>l.trim()),"no extra spacers inside the detail");
-      if (!open) assert.equal(lines.length,4+target.length);
-      else assert.deepEqual(lines.slice(3+target.length,7+target.length).map(s=>s.trim()),["Cambios aplicados","- margen = 1","+ margen = 3","Entrada · edit"]);
+      assert.deepEqual(lines.slice(2,2+target.length).map(s=>s.trimEnd()),target.map(s=>" ".repeat(margin+3)+s));
+      assert.ok(lines.slice(2,-1).every(l=>l.trim()),"no extra spacers inside the detail");
+      if (!open) assert.equal(lines.length,3+target.length);
+      else assert.deepEqual(lines.slice(2+target.length,6+target.length).map(s=>s.trim()),["Cambios aplicados","- margen = 1","+ margen = 3","Entrada · edit"]);
     }
     const live=f.row("edit",args,{...edit,details:{status:"denied"},isError:true},true).render(width).map(f.ui.stripTerminalSequences).join("\n");
     assert.ok(!live.includes("Archivo editado")&&!live.includes("Cambios aplicados"));
@@ -55,25 +54,28 @@ test("wide cards: one root separator, symmetric margins, full path and recorded 
   }
 });
 
-test("only the batch title gets a gap and triangle; verified groups, full denial and target survive reflow",onlyWithPi,async()=>{
+test("a batch has one frame and triangle; verified groups, full denial and target survive reflow",onlyWithPi,async()=>{
   const f=await host();
   const calls=[{id:"a",name:"read",status:"ok",args:'{"path":"a"}'},{id:"b",name:"read",status:"ok",args:'{"path":"b"}'},
     {id:"c",name:"write",status:"error",args:JSON.stringify({path:deniedPath}),error:"Permiso denegado"}];
   const facts=calls.map(c=>({id:c.id,name:c.name,subject:JSON.parse(c.args).path,notice:c.error??"",level:c.error?"error":"ok",image:false}));
-  const result={content:[text("primera\n\nsegunda")],details:{calls,ssBlocks:{v:1,facts}}};
+  const result={content:[text("primera\n\nsegunda\n")],details:{calls,ssBlocks:{v:1,facts}}};
   for (const width of [88,38]) {
     const show=(open: boolean)=>f.row("codemode",{code:"text(x)"},result,open).render(width).map(f.ui.stripTerminalSequences);
     const raw=show(false), lines=raw.map(s=>s.trim());
+    assert.ok(raw.every(l=>f.ui.visibleWidth(l)===width));
     assert.equal(lines.filter(s=>s.includes("▸")).length,1);assert.match(lines[1],/^<\/> Codemode · 3 acciones/);
-    assert.equal(lines[2],"");assert.ok(lines.slice(3,-1).every(Boolean));
+    assert.equal(lines[0],"");assert.equal(lines.at(-1),"");assert.ok(lines.slice(1,-1).every(Boolean));
     const r=lines.indexOf("📄 Leer ×2"), w=r+1;
-    assert.ok(r>=3);assert.match(lines[w],/^📄 Escribir archivo/);
+    assert.ok(r>=2);assert.match(lines[w],/^📄 Escribir archivo/);
     const issue=lines.findIndex(l=>l.includes("✗ Permiso denegado"));assert.equal(issue,width===88?w:w+1);
     assert.equal(lines.slice(issue+1,-1).join(""),deniedPath);assert.ok(!lines.join("").includes("…"));
     const opened=show(true).map(l=>l.trim());
     assert.equal(opened.filter(l=>l.includes("▾")).length,1);
     assert.equal(opened.filter(l=>l.includes("Leer · read")).length,2);
-    const i=opened.indexOf("primera");assert.deepEqual(opened.slice(i,i+3),["primera","","segunda"],"a blank line in the output is data, not padding");
+    assert.equal(opened[0],"");assert.ok(opened[2],"the first detail follows the title");
+    const i=opened.indexOf("primera");
+    assert.deepEqual(opened.slice(i),["primera","","segunda","",""],"keep both payload blanks and the separate bottom margin");
   }
 });
 
@@ -94,12 +96,15 @@ test("call/result hand-off and hidden read followers add no empty frame or misle
 test("qualified Memory and delivery receipts never become a positive heading just because there is a result",onlyWithPi,async()=>{
   const f=await host(), render=(tool: string,result: unknown,wide=38)=>f.row(tool,{},result).render(wide).map(f.ui.stripTerminalSequences).map(s=>s.trim());
   const saved=render("ss_memory_save",memory({status:"saved",read_back:"confirmed",revision:"12"}));
-  assert.match(saved[1],/Memoria guardada/);assert.equal(saved[3],"Relectura confirmada · rev. 12");
+  assert.match(saved[1],/Memoria guardada/);assert.equal(saved[2],"Relectura confirmada · rev. 12");
   for (const data of [{status:"saved",read_back:"unavailable",scope_changed:true,write_paused:true},{status:"save_unconfirmed",write_paused:true}]) {
     const lines=render("ss_memory_save",memory(data));assert.match(lines[1],/Guardar memoria/);assert.ok(!lines.join("").includes("Memoria guardada"));
-    const rest=lines.slice(3).join(" ").trim();assert.match(rest,/Escritura pausada/);
+    const rest=lines.slice(2,-1).join(" ").trim();assert.match(rest,/Escritura pausada/);
     assert.match(rest,data.status==="saved"?/relectura no confirmada/:/Guardado sin confirmar/);
-    assert.ok(render("ss_memory_save",memory(data),7).some(l=>l.includes("!")));
+    for (const width of [1,7,22]) {
+      const narrow=render("ss_memory_save",memory(data),width).join(" ");
+      assert.match(narrow,/!/);assert.doesNotMatch(narrow,/Memoria guardada/);
+    }
   }
   const sent=render("ss_sessions_send",{content:[text("ack")],details:{status:"accepted",peerName:"Diseño"}}).join(" ");
   assert.match(sent,/Aceptado para entrega/);assert.match(sent,/→ Diseño/);assert.doesNotMatch(sent,/Entregado|Leído/);

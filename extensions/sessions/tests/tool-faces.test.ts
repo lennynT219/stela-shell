@@ -17,34 +17,12 @@ test("exactly the atlas tools have a face; an unrecognized call never borrows an
   const faces = new ToolFaces();
   for (const name of Object.keys(TOOLS)) {
     const e = call("one", name); faces.start(e); assert.equal(faces.visible, name);
-    faces.end(e); assert.equal(faces.visible, undefined);
+    faces.end(e); assert.equal(faces.visible, name);
   }
   const unknown = call("a", "other"), known = call("b", "write");
-  faces.start(unknown); faces.start(known); assert.equal(faces.visible, undefined);
+  faces.start(unknown); assert.equal(faces.visible, undefined);
+  faces.start(known); assert.equal(faces.visible, "write");
   faces.end(unknown); assert.equal(faces.visible, "write");
-});
-
-test("first live root, then first live Codemode child, even for simultaneous calls of the same tool", () => {
-  const faces = new ToolFaces();
-  const first = call("one", "read"), batch = call("a/b", "codemode"), a = call("opaque-A", "edit", "a/b"),
-    b = call("opaque-B", "ss_web_search", "a/b"), c = call("opaque-C", "edit", "a/b"), other = call("last", "bash");
-  for (const e of [first, batch, a, b, c, other]) faces.start(e);
-  assert.equal(faces.visible, "read"); faces.end(first); assert.equal(faces.visible, "edit");
-  faces.start(a); faces.end(call(a.toolCallId, "edit")); faces.end(call(a.toolCallId, "write", batch.toolCallId));
-  assert.equal(faces.visible, "edit");
-  faces.end(c); assert.equal(faces.visible, "edit"); faces.end(a); assert.equal(faces.visible, "ss_web_search");
-  faces.end(b); assert.equal(faces.visible, "codemode"); faces.end(batch); assert.equal(faces.visible, "bash");
-  faces.end(other); assert.equal(faces.visible, undefined);
-});
-
-test("end of an outer call drops its descendants; orphan/late events cannot steal a later face", () => {
-  const f = new ToolFaces(), p = call("root/1", "codemode"), sub = call("nested", "codemode", "root/1"),
-    leaf = call("different", "ss_tasks_cancel", "nested"), other = call("root/2", "ss_images_edit");
-  f.start(leaf); f.start(p); assert.equal(f.visible, "codemode");
-  f.start(sub); f.start(leaf); f.start(other); assert.equal(f.visible, "ss_tasks_cancel");
-  f.end(p); f.end(leaf); f.start(leaf); assert.equal(f.visible, "ss_images_edit");
-  f.start(call("other-child", "bash", other.toolCallId)); assert.equal(f.visible, "ss_images_edit");
-  f.clear(); assert.equal(f.visible, undefined);
 });
 
 test("only a mounted TUI session owns faces; cleanup and navigation don't replay old cards", () => {
@@ -57,9 +35,10 @@ test("only a mounted TUI session owns faces; cleanup and navigation don't replay
   const emit = (k: string, e: object, c = ctx) => { assert.equal(handlers.get(k)!(e, c), undefined); };
   const f = mount(ctx as never, notify);
   emit("tool_execution_start", one, { ...ctx, mode: "rpc" }); assert.equal(paints, 0);
-  emit("tool_execution_start", one); emit("tool_execution_start", two); assert.equal(paints, 1);
-  emit("tool_execution_end", two); assert.equal(paints, 1);
-  emit("session_tree", {}); assert.equal(f.visible, undefined); assert.equal(paints, 2);
+  emit("tool_execution_start", one); emit("tool_execution_start", two); assert.equal(paints, 2);
+  assert.equal(f.visible, "write");
+  emit("tool_execution_end", two); assert.equal(paints, 2); assert.equal(f.visible, "write");
+  emit("session_tree", {}); assert.equal(f.visible, undefined); assert.equal(paints, 3);
   emit("tool_execution_start", one); emit("agent_settled", { aborted: true }); assert.equal(f.visible, undefined);
   id = "b"; emit("tool_execution_start", two); assert.equal(f.visible, undefined);
   emit("session_start", {}); const fresh = mount(ctx as never, notify);

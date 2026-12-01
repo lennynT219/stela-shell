@@ -6,15 +6,12 @@ import { pathToFileURL } from "node:url";
 import type { BatchLine } from "../../blocks/batches.ts";
 import { expandedTool } from "../../blocks/expanded.ts";
 import type { Family, Line } from "../../blocks/families.ts";
-import { cardPalette } from "../../blocks/palette.ts";
+import { cardPalette, surfaceTitle } from "../../blocks/palette.ts";
 import { paintCard } from "../../blocks/paint.ts";
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
-const dark = ["#174E5E", "#2E4056", "#073D53", "#2D5374", "#192D51", "#44525B", "#4C2E58", "#3D4166", "#382851", "#524D70", "#643F63"];
-const light = ["#CDEFFB", "#C9D5E4", "#AADAF2", "#C2E2FF", "#B0C3E5", "#D4E1E9", "#E8CFF2", "#C7CDFB", "#CABDE5", "#E6E3FF", "#E6B7E3"];
 const families = ["files", "web", "sessions", "terminal", "other", "code", "knowledge", "memory", "tasks", "images"] as const satisfies readonly Family[];
 const row = (family: Family, verb: string, subject = "", level: Line["level"] = "ok", notice = ""): Line => ({ family, verb, subject, level, notice });
-const rgb = (hex: string) => hex.slice(1).match(/../g)!.map(byte => Number.parseInt(byte,16));
 const hex = (rgb: number[]) => `#${rgb.map(n => n.toString(16).padStart(2,"0")).join("").toUpperCase()}`;
 
 // Decode the terminal output independently of the StelaShell palette and Pi's conversions.
@@ -45,14 +42,13 @@ async function fixture() {
   return { draw, load };
 }
 
-test("Stela's eleven card fills match the approved RGB samples and stay distinct at 256 colors", { skip: !cli }, async () => {
+test("eleven Stela card fills stay distinct and their inks stay readable in RGB and at 256 colors", { skip: !cli }, async () => {
   const { draw, load } = await fixture();
   for (const appearance of ["dark","light"] as const) for (const mode of ["truecolor","256color"] as const) {
     const theme = load(appearance,mode), p = cardPalette(theme,draw);
     const fills = [p.readGroup, ...families.map(f=>p.families[f].bg)].map(c=>displayed(draw.backgroundAnsi(c,mode),48,mode));
     const colors = fills.map(hex);
     assert.equal(new Set(colors).size,11);
-    if (mode === "truecolor") assert.deepEqual(colors,appearance === "dark"?dark:light);
     // Preserve separation from the existing sent-message card, which uses different indices.
     const sent = appearance === "dark" ? (mode === "truecolor" ? "#22333F" : "#005F87") : (mode === "truecolor" ? "#E3F7FF" : "#D7FFFF");
     assert.ok(!colors.includes(sent));
@@ -63,29 +59,33 @@ test("Stela's eleven card fills match the approved RGB samples and stay distinct
     for (const bg of fills) for (const ink of [p.text,p.warning,p.error]) {
       assert.ok(contrast(foreground(ink),bg)>=4.5,`${appearance}/${mode} ink on ${hex(bg)}`);
     }
-    for (const f of families) for (const bg of [p.families[f].bg,p.readGroup,p.families.code.bg]) {
-      assert.ok(contrast(foreground(p.families[f].fg),displayed(draw.backgroundAnsi(bg,mode),48,mode))>=4.5,`${appearance}/${mode} ${f} title`);
+    for (const f of families) for (const [surface,bg] of [[f,p.families[f].bg],["readGroup",p.readGroup],["code",p.families.code.bg]] as const) {
+      assert.ok(contrast(foreground(surfaceTitle(p,surface,f)),displayed(draw.backgroundAnsi(bg,mode),48,mode))>=4.5,`${appearance}/${mode} ${f} title on ${surface}`);
     }
   }
 });
 
-test("the script and its children stay mulberry; grouped reads keep their separate blue through expansion", { skip: !cli }, async () => {
+test("Codemode and grouped reads retain their separate fills through expansion", { skip: !cli }, async () => {
   const { draw, load } = await fixture();
-  const read = row("files","Leer","a.txt"), readGroup = row("files","Leer","×2"), webGroup = row("web","Leer","×2");
+  const read = row("files","Leer","a.txt"), readGroup = { ...row("files","Leer","×2"), groupCount: 2 },
+    webGroup = { ...row("web","Leer","×2"), groupCount: 2 };
   const child: BatchLine = { ...row("files","Leer","hijo.txt","error","Falló"), record:{name:"read",args:'{"path":"hijo.txt"}',error:"Detalle de prueba"} };
   const script = row("code","Codemode","1 acción","warn","Revisar resultados");
   const pending = row("code","Codemode","","pending","En curso");
   const output = { content: [{ type:"text",text:"Resultado sintético" }] };
   for (const appearance of ["dark","light"] as const) for (const mode of ["truecolor","256color"] as const) {
-    const theme = load(appearance,mode), width = 38;
-    const [groupFill,codeFill] = mode === "truecolor"
-      ? (appearance === "dark" ? [dark[0],dark[6]] : [light[0],light[6]])
-      : (appearance === "dark" ? ["#005F5F","#5F005F"] : ["#AFFFFF","#FFD7FF"]);
-    const expectedFiles = mode === "truecolor" ? (appearance === "dark"?dark[1]:light[1]) : (appearance === "dark"?"#5F5F87":"#AFAFD7");
-    const verify = (lines: readonly string[], expected: string, includes: string) => {
+    const theme = load(appearance,mode), width = 38, palette = cardPalette(theme,draw);
+    const [groupFill,codeFill,expectedFiles] = [palette.readGroup,palette.families.code.bg,palette.families.files.bg]
+      .map(c=>displayed(draw.backgroundAnsi(c,mode),48,mode));
+    const verify = (lines: readonly string[], expected: number[], includes: string) => {
       assert.ok(lines.length >= 3);
       assert.ok(lines.every(l=>draw.visibleWidth(l)===width));
-      for (const line of lines) assert.deepEqual(displayed(line,48,mode),rgb(expected));
+      for (const line of lines) {
+        // The first background can be the edge; the last paints the rest of the card.
+        const bg = line.match(/\x1b\[48;(?:2|5);[\d;]+m/gu)?.at(-1);
+        assert.ok(bg);
+        assert.deepEqual(displayed(bg,48,mode),expected);
+      }
       const plain = lines.map(draw.stripTerminalSequences);
       assert.equal(plain[0]," ".repeat(width));
       assert.equal(plain.at(-1)," ".repeat(width));

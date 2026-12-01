@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { Terminal } from "@earendil-works/pi-tui";
-import { batchLines } from "../../blocks/batches.ts";
-import { expandedTool } from "../../blocks/expanded.ts";
-import type { Line } from "../../blocks/families.ts";
-import { paintCard } from "../../blocks/paint.ts";
-import { mountChatColors } from "../chat-colors.ts";
+import { mountChatColors, registerChatColors } from "../chat-colors.ts";
 import { replyLayout } from "../reply-edge.ts";
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
@@ -28,12 +25,6 @@ async function fixture() {
     const theme=themes.loadThemeFromPath(join(base,name+".json"),mode);themes.setThemeInstance(theme);return theme;
   };
   return {host,ui,select,mount:()=>mountChatColors(host,ui,()=>themes.theme)!};
-}
-function colorTerminal(t: TestContext) {
-  for (const [key,value] of [["TERM","xterm-256color"],["NO_COLOR",""]]) {
-    const previous=process.env[key]; process.env[key]=value;
-    t.after(()=>{if(previous===undefined) delete process.env[key]; else process.env[key]=previous;});
-  }
 }
 
 test("one full-height gradient spans seven visual rows, including a paragraph gap and consecutive Markdown blocks",withPi,async()=>{
@@ -57,8 +48,11 @@ test("one full-height gradient spans seven visual rows, including a paragraph ga
         for (const l of rows) {assert.equal(ui.visibleWidth(l.slice(0,rail.exec(l)!.index)),0);assert.equal(l.match(/\x1b\[48;/gu)?.length,1);}
         assert.equal(ui.getOsc8LinkAtColumn(rows.at(-1)!,Math.max(pad,2)),url);
         assert.equal(ui.getOsc8LinkAtColumn(rows.at(-1)!,0),undefined);
+        assert.equal(lines.join("").match(/\x1b\[48;/gu)?.length,rows.length,"the sidebar is the only reply background");
         assert.equal(view.render(38),lines,"same frame is reusable");
       }
+      assert.ok(!new host.UserMessageComponent("Texto enviado").render(38).some(l=>rail.test(l)));
+      assert.ok(!new ui.Markdown("Fuera de una respuesta",1,0,host.getMarkdownTheme()).render(38).some(l=>rail.test(l)));
     } finally {off();ui.setCapabilityOverrides({});}
   }
 });
@@ -68,7 +62,14 @@ test("stream growth and resize rescale the same reply, without painting thought,
   const thought={type:"thinking" as const,thinking:"Pensamiento"};
   const a="Primera con palabras que se ajustan cuando el chat se estrecha.", b="Última frase sin recortar.";
   try {
-    view.updateContent(msg([text("Inicio")]),true); assert.deepEqual(view.render(38).flatMap(l=>rail.exec(l)?.[1]??[]),["2;77;207;255"]);
+    const call={type:"toolCall" as const,id:"r",name:"read",arguments:{path:"a"}};
+    view.updateContent(msg([thought,call],"toolUse"),true);
+    assert.ok(!view.render(38).some(l=>rail.test(l)));
+    assert.ok(!new host.AssistantMessageComponent(msg([],"aborted")).render(38).some(l=>rail.test(l)));
+    view.updateContent(msg([thought,text("<!-- invisible -->"),text("Inicio")]),true);
+    const first=view.render(38).filter(l=>rail.test(l));
+    assert.deepEqual(first.map(l=>ui.stripTerminalSequences(l).trim()),["Inicio"]);
+    assert.deepEqual(first.map(l=>rail.exec(l)![1]),["2;77;207;255"]);
     view.updateContent(msg([text("Inicio"),text("Fin")]),true);assert.deepEqual(view.render(38).flatMap(l=>rail.exec(l)?.[1]??[]),["2;41;157;240","2;140;234;255"]);
     const complete=msg([text(a),thought,text(b)],"length"); view.updateContent(complete,false);
     for(const w of [24,80,32]) {
@@ -79,6 +80,9 @@ test("stream growth and resize rescale the same reply, without painting thought,
       assert.ok(lines.some(l=>ui.stripTerminalSequences(l).includes("Pensamiento")) && lines.some(l=>ui.stripTerminalSequences(l).includes("truncated")));
       assert.deepEqual(new host.AssistantMessageComponent(complete).render(w),lines);
     }
+    const visible=view.render(38).filter(l=>rail.test(l));
+    view.setHideThinkingBlock(true);
+    assert.deepEqual(view.render(38).filter(l=>rail.test(l)),visible);
     const image="\x1b_Ga=T,f=100;AA==\x1b\\", chunk=new ui.Markdown("sample",1,0,host.getMarkdownTheme());
     const source=["   "," A",image,"  "," B","   "];
     const paint=replyLayout(ui,()=>source), cell=(y:number,h:number)=>`<${y}/${h}>`;
@@ -109,43 +113,16 @@ test("native fullscreen copy spans marked paragraphs without copying a border or
   } finally {tui.stop({preserveScreen:true});off();ui.setCapabilityOverrides({});}
 });
 
-test("compact cards start at their title, keep lateral margins and retain only the blank lines in the content",withPi,async t=>{
-  colorTerminal(t);const {ui,select}=await fixture();
-  const row:Line={family:"files",tool:"read",verb:"Leer",subject:"tema/colores.txt",level:"ok",notice:""};
-  const saved:Line={family:"memory",tool:"ss_memory_save",verb:"Guardar",subject:"rev. 2",level:"ok",notice:"Guardada · verificada"};
-  const result={content:[text("Primera\n\nÚltima\n")]};
+test("the gated TUI decoration does not mount without color or in RPC",withPi,async()=>{
+  const {host,ui}=await fixture();const events=new Map<string,Function>();
+  const pi={on:(k:string,f:Function)=>events.set(k,f)} as unknown as ExtensionAPI;
+  const prev=[process.env.NO_COLOR,process.env.TERM], restore=(k:string,v?:string)=>{if(v===undefined)delete process.env[k];else process.env[k]=v;};
+  const old=ui.Markdown.prototype.render, native=host.AssistantMessageComponent.prototype.render;
+  registerChatColors(pi,host,ui);
   try {
-    for (const [look,mode] of [["dark","truecolor"],["light","256color"]]) for (const [w,left] of [[38,2],[88,3]]) {
-      const theme=select(look,mode), raw=paintCard(ui,theme,[row],w,1), plain=raw.map(ui.stripTerminalSequences);
-      assert.deepEqual(plain.map(l=>l.trim()),["📄 Leer"+" ".repeat(w-2*left-ui.visibleWidth("📄 Leer")-1)+"▸",row.subject]);
-      assert.equal(plain[0].search(/\S/u),left);assert.equal(ui.visibleWidth(plain[0].split("▸")[0]),w-left-1);
-      assert.ok(plain.every(l=>ui.visibleWidth(l)===w));
-      const group=paintCard(ui,theme,[{...row,groupCount:2,subject:"×2"}],w,1,"group");assert.equal(group.length,1);
-      assert.match(ui.stripTerminalSequences(group[0]),/Leer ×2/);assert.ok(rail.test(group[0]),"a one-row card keeps its family edge");
-      assert.deepEqual(paintCard(ui,theme,[],w,1,"group"),[]);
-      const savedLines=paintCard(ui,theme,[saved],w,1).map(ui.stripTerminalSequences);assert.equal(savedLines.length,2);
-      assert.match(savedLines[0],/Memoria guardada/);assert.match(savedLines[1],/Relectura confirmada · rev\. 2/);
-      const open=expandedTool(ui,theme,{name:"read",row,args:{path:row.subject},result,partial:false,pad:1,grouped:()=>false}).render(w).map(l=>ui.stripTerminalSequences(l).trim());
-      assert.match(open[0],/Leer.*▾/u);assert.notEqual(open[1],"");assert.deepEqual(open.slice(-4),["Primera","","Última",""]);
+    for (const [mode,noColor,term] of [["tui","1","xterm"],["tui",undefined,"dumb"],["rpc",undefined,"xterm"]]) {
+      restore("NO_COLOR",noColor);restore("TERM",term);events.get("session_start")!(undefined,{mode,ui:{}});
+      assert.equal(ui.Markdown.prototype.render,old);assert.equal(host.AssistantMessageComponent.prototype.render,native);events.get("session_shutdown")!();
     }
-  } finally {ui.setCapabilityOverrides({});}
-});
-
-test("one compact Codemode edge covers the denial and wrapped path, not a new frame per child",withPi,async t=>{
-  colorTerminal(t);const {ui,select}=await fixture(), theme=select("dark","truecolor");
-  const path="configuracion/temas/preferencias.local.json";
-  const row:Line={family:"code",tool:"codemode",verb:"Codemode",subject:"2 acciones",notice:"Revisar resultados",level:"warn"};
-  const calls=[{id:"1",name:"read",args:'{"path":"x"}',status:"ok"},{id:"2",name:"write",args:JSON.stringify({path}),status:"error",error:"Permiso denegado"}];
-  const facts=calls.map(c=>({id:c.id,name:c.name,subject:JSON.parse(c.args).path,notice:c.error??"",level:c.error?"error":"ok",image:false}));
-  const result={content:[text("Primera\n\nÚltima")],details:{calls,ssBlocks:{v:1,facts}}};
-  try {
-    for (const open of [false,true]) {
-      const children=batchLines(result.details,[],open);
-      const frame=open?expandedTool(ui,theme,{name:"codemode",row,args:{code:"text(1)"},result,children,partial:false,pad:1,grouped:()=>true}).render(38):paintCard(ui,theme,[row,...children],38,1,"group");
-      const lines=frame.map(l=>ui.stripTerminalSequences(l).trim());
-      assert.match(lines[0],/^<\/> Codemode/u);assert.ok(lines[1]);assert.ok(lines.some(l=>l.includes("Permiso denegado")));
-      assert.equal(frame.filter(l=>l.includes("\x1b[48;2;129;167;234m ")).length,1);assert.match(frame.at(-1)!,/^\x1b\[48;2;25;44;77m/u);
-      if(open) assert.deepEqual(lines.slice(-3),["Primera","","Última"]);else {assert.ok(lines.every(Boolean));assert.equal(lines.slice(-2).join(""),path);}
-    }
-  } finally {ui.setCapabilityOverrides({});}
+  } finally {events.get("session_shutdown")!();restore("NO_COLOR",prev[0]);restore("TERM",prev[1]);}
 });

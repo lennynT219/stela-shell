@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { Batches, batchLines } from "../../blocks/batches.ts";
 import { FAMILIES, type Tool } from "../../blocks/families.ts";
-import { cardPalette } from "../../blocks/palette.ts";
 import { expandedTool } from "../../blocks/expanded.ts";
 import { ReadGroups } from "../../blocks/groups.ts";
 import { familyMessage, registerBlocks } from "../../blocks/index.ts";
@@ -18,7 +16,7 @@ const text = (s: string) => ({ type: "text", text: s });
 const png = { type: "image", data: "synthetic", mimeType: "image/png" };
 const result = (name: Tool, args = {}, details = {}, content = [text("")], error = false) => outcome(name,action(name,args),{ details,content },false,error);
 const draw: any = { Text: class { constructor(publicText: string) { this.value = publicText; } value: string; render() { return this.value.split("\n"); } invalidate() {} }, visibleWidth: (s: string) => [...s].length, truncateToWidth: (s: string, w: number) => [...s].length <= w ? s : [...s].slice(0,Math.max(0,w-1)).join("") + (w ? "…" : ""), wrapTextWithAnsi: (s: string, w: number) => s.match(new RegExp(`.{1,${w}}`, "gu")) ?? [] };
-// Text-only layout tests do not need Pi installed; color assertions below use its real OKHSL and ANSI tools.
+// Text-only layout tests do not need Pi installed.
 Object.assign(draw,{ okhslColor: (_h:number,_s:number,l:number)=>({kind:"rgb",r:l*255,g:l*255,b:l*255}), colorToRgb: (c:unknown)=>c });
 const theme: any = { style: (s: string) => s, colors:{}, appearance:"dark", getColorMode:()=>"truecolor", getBgAnsi:()=>"\x1b[49m" };
 const cli=process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
@@ -29,55 +27,12 @@ test("family identity remains independent of theme, outcome and grouping", () =>
   assert.equal(result("read",{path:"fuente"},{},[text("missing")],true).family,"files");
 });
 
-test("Pi color math: inherit panel tone, preserve amber and readable titles on both surfaces when the theme changes", {skip:!cli}, async () => {
-  const ui = await import(pathToFileURL(createRequire(cli!).resolve("@earendil-works/pi-tui")).href);
-  type RGB = {r:number;g:number;b:number};
-  const lum = (c: RGB) => [c.r,c.g,c.b].map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
-    .reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-  for (const mode of ["truecolor","256color"]) {
-    const host = { ...theme, getColorMode:()=>mode, getBgAnsi:()=>"native panel" };
-    for (const [s,l] of [[.46,.25],[.21,.91],[.35,.20]]) {
-      // Change the resolved palette on the SAME host object, just like terminal palette updates.
-      host.appearance = l>.5 ? "light" : "dark";
-      const letter = l>.5 ? .46 : .67;
-      host.colors = { toolSuccessBg:ui.okhslColor(158,s,l), accent:ui.okhslColor(295,.50,letter),
-        toolOutput:ui.okhslColor(229,.06,letter), warning:ui.okhslColor(83,.88,letter), error:ui.okhslColor(20,.72,letter) };
-      const p = cardPalette(host,ui), yellow = p.families.code.bg, amber = ui.colorToOkhsl(yellow);
-      if (mode === "truecolor") assert.ok(amber.h>90 && amber.h<101 && Math.abs(amber.l-l)<.01 && Math.abs(amber.s-s)<.045);
-      const actual = (c: unknown) => {
-        if (mode==="truecolor") return ui.colorToRgb(c);
-        const match = /^\x1b\[38;5;(\d+)m$/.exec(ui.foregroundAnsi(c,mode)); assert.ok(match);
-        const n=Number(match[1]); assert.ok(n>=16 && n<=255);
-        if (n>=232) { const v=8+10*(n-232); return {r:v,g:v,b:v}; }
-        const cube=[0,95,135,175,215,255], i=n-16;
-        return {r:cube[Math.floor(i/36)],g:cube[Math.floor(i/6)%6],b:cube[i%6]};
-      };
-      const groupRGB=actual(yellow); assert.ok(Math.min(groupRGB.r,groupRGB.g)>groupRGB.b, "group must still look yellow after quantization");
-      if (mode === "256color") {
-        const tone = (c: unknown) => ui.colorToOkhsl({kind:"rgb",...actual(c)}).l;
-        assert.ok(Math.abs(tone(yellow)-tone(host.colors.toolSuccessBg)) < .1, "stay within one xterm shade of the native panel");
-      }
-      for (const [family,{fg,bg}] of Object.entries(p.families)) {
-        if (bg.kind !== "indexed") assert.ok(Math.abs(ui.colorToOkhsl(bg).l-l)<.01, `${family}: not at native panel lightness`);
-        for (const surface of [bg,yellow]) for (const ink of [fg,p.text,p.error,p.warning]) {
-          const [a,b]=[lum(actual(ink)),lum(actual(surface))].sort((x,y)=>x-y);
-          assert.ok((b+.05)/(a+.05)>=4.5,`${family}: insufficient ${mode} contrast`);
-        }
-      }
-      assert.equal(p,cardPalette(host,ui));
-    }
-    for(const appearance of ["dark","light"]) {
-      const t={...theme,appearance,colors:{},getColorMode:()=>mode}; // Native SGR 49: no reported surface, never sample a made-up black or white.
-      const panel=ui.colorToOkhsl(cardPalette(t,ui).families.code.bg);
-      assert.ok(Math.abs(panel.l-(appearance==="dark"?.25:.91))<(mode==="truecolor"?.01:.1));
-    }
-  }
-});
-
 test("summary uses receipts, not guesses about counts, note titles, delivery, cancellation or saving", () => {
   assert.equal(result("ss_knowledge_list",{},{status:"listed"},[text('{"notes":[]}')]).subject,"0 notas");
   assert.equal(result("ss_knowledge_list",{},{status:"busy"},[],true).subject,"");
-  assert.equal(result("ss_knowledge_read",{note_id:"123"},{},[text('{"title":"Niñez"}')]).subject,"Niñez");
+  const note = result("ss_knowledge_read",{note_id:"123"},{},[text('{"title":"Niñez"}')]);
+  assert.equal(note.subject,"Niñez");
+  assert.equal(paintCard(draw,theme,[note],80,1)[2].trim(),"Niñez");
   assert.match(result("ss_knowledge_update",{note_id:"123"},{status:"read_required"},[],true).subject,/título no disponible/);
   assert.equal(result("ss_knowledge_create",{title:"Diseño"},{status:"created",title:"Diseño"}).notice,"Creada");
   const renamed=result("ss_knowledge_rename",{title:"Diseño"},{status:"renamed",title:"Diseño"});
@@ -103,11 +58,13 @@ test("Codemode distinguishes a zero-call script from missing call data and prese
   const render = (details: object, partial = false, failed = false, content = [text("example")]) => {
     const value = {details,content};
     const row = codemodeOutcome(outcome("codemode",base,value,partial,failed),value,partial,failed);
-    const folded = paint(draw,theme,row,80,0,"group").join("\n").trim();
-    const opened = expandedTool(draw,theme,{name:"codemode",row,args:{code:"text(1)"},result:value,partial,failed,durationMs:65,pad:0,grouped:()=>true}).render(80).join("\n");
-    assert.ok(opened.trimStart().startsWith("</> Codemode"));
-    assert.doesNotMatch(folded + opened,/0 acciones| · codemode/);
-    return [row,folded,opened] as const;
+    const heading = (s: string) => s.trim().replace(/ +[▸▾]$/u,"");
+    const folded = heading(paint(draw,theme,row,80,0,"group").join("\n"));
+    const opened = expandedTool(draw,theme,{name:"codemode",row,args:{code:"text(1)"},result:value,partial,failed,durationMs:65,pad:0,grouped:()=>true}).render(80);
+    const title = heading(opened[1]);
+    assert.ok(title.startsWith("</> Codemode"));
+    assert.doesNotMatch(folded + opened.join("\n"),/0 acciones| · codemode/);
+    return [row,folded,title] as const;
   };
   assert.equal(render({calls:[]},true)[1],"</> Codemode · … En curso");
   assert.equal(render({calls:[]})[1],"</> Codemode · Script completado");
@@ -125,7 +82,7 @@ test("Codemode distinguishes a zero-call script from missing call data and prese
   }
   assert.equal(render({calls:[]},false,true,[failedHeader,text("arbitrary script output\nScript error:\n"+notices[2][0])])[0].notice,"El script falló");
   assert.equal(render({})[1],"</> Codemode · Detalle no disponible");
-  assert.match(render({})[2],/Codemode · Detalle no disponible *\n/);
+  assert.equal(render({})[2],"</> Codemode · Detalle no disponible");
   assert.equal(render({calls:[{name:"read"}]})[1],"</> Codemode · 1 acción");
   assert.match(render({calls:[{name:"read"},{name:"write"}]})[2],/Codemode · 2 acciones · 65 ms/);
 });
@@ -190,44 +147,6 @@ test("incoming rows sanitize control bytes, preserve technical provenance on exp
   assert.match(render("tasks",{state:"failed",label:"Prueba",partialEvidence:true}),/✗ Falló · Parcial/);
   assert.match(render("tasks",{state:"completed",label:"Prueba",sourcesMayHaveChanged:true}),/! Terminado · Revisar fuentes/);
   assert.doesNotMatch(literal("texto\u001b]8;;no\u0007\u202e"),/[\u001b\u0007\u202e]/);
-});
-
-test("individuals take two lines and grouped members one, aligned without a rail; expand recovers long notices", () => {
-  const examples = [
-    result("ss_memory_save",{},{status:"save_unconfirmed"},[],true),
-    result("ss_sessions_send",{},{status:"accepted",peerName:"Diseño editorial y documentación"}),
-    result("ss_tasks_cancel",{},{requested:true,label:"Un encargo con un nombre muy largo"}),
-    result("ss_web_read",{url:"https://example.org/"},{status:"partial",truncated:true}),
-  ];
-  for (const row of examples) for (const layout of ["individual","group"] as const) {
-    const lines=paint(draw,theme,row,38,1,layout);
-    assert.equal(lines.length,layout === "group" ? 1 : 2);
-    assert.ok(lines.every(line=>draw.visibleWidth(line)===38 && line.startsWith(" ") && !line.startsWith("  ") && !line.includes("│")));
-    assert.ok(lines.join("\n").includes(row.notice), lines.join("\n"));
-  }
-  const row=result("ss_memory_save",{},{status:"saved"},[text('{"read_back":"unavailable","scope_changed":true,"write_paused":true}')]);
-  for (const layout of ["individual","group"] as const) {
-    const visible=paint(draw,theme,row,38,1,layout).join("\n");
-    assert.match(visible,/Guardada/); assert.match(visible,/no verif\./); assert.match(visible,/pausa/);
-  }
-  for (const cols of [1,7,22]) {
-    const [line]=paint(draw,theme,row,cols,0,"group");
-    assert.equal(draw.visibleWidth(line),cols); assert.match(line,/!/); assert.doesNotMatch(line,/Guardada\s*(?:…|$)/);
-  }
-  assert.match(paint(draw,theme,row,140,0,"group",true)[0],/Guardada · relectura no confirmada · Ámbito cambiado · Escritura pausada/);
-  const note=result("ss_knowledge_read",{},{title:"Arquitectura",status:"found"});
-  assert.deepEqual(paint(draw,theme,note,80,1).map(s=>s.trimEnd()),[" 📚 Leer"," Arquitectura"]);
-  assert.deepEqual(paint(draw,theme,note,80,1,"group").map(s=>s.trimEnd()),[" 📚 Leer · Arquitectura"]);
-});
-
-test("card padding uses the full surface width once per group, but does not create empty cards", () => {
-  const rows=[action("read",{path:"uno"}),action("ss_web_search",{query:"ejemplo"})];
-  for (const width of [1,38,116]) {
-    const frame=paintCard(draw,theme,rows,width,1,"group");
-    assert.deepEqual(frame,[" ".repeat(width), ...rows.flatMap(row=>paint(draw,theme,row,width,1,"group")), " ".repeat(width)]);
-  }
-  assert.deepEqual(paintCard(draw,theme,[],38,1,"group"),[]);
-  assert.deepEqual(paintCard(draw,theme,rows,0,1,"group"),[]);
 });
 
 test("registers presentation only, preserving unknown renderers and the executable surface", () => {

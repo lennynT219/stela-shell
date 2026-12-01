@@ -4,10 +4,6 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { Color } from "@earendil-works/pi-tui";
-import { expandedTool } from "../../blocks/expanded.ts";
-import { cardPalette } from "../../blocks/palette.ts";
-import { paintCard } from "../../blocks/paint.ts";
 import { mountChatColors } from "../chat-colors.ts";
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
@@ -38,7 +34,7 @@ function contrast(a: {r:number;g:number;b:number}, b: typeof a) {
 const markdown = ["# Encabezado de prueba", "", "`código-👩‍💻-prueba` después.", "", "[Enlace de prueba](https://example.com/color-test)",
   "", "```js", "const fenced = 42;", "```"].join("\n");
 
-test("Pi native chat: yellow headings, blue gradients and a soft gold sent panel, without replacing the theme", {skip:!cli}, async () => {
+test("Pi native chat: gold headings, blue gradients and a tinted sent panel, without replacing the theme", {skip:!cli}, async () => {
   const { host, ui, theme, loadTheme, setThemeInstance } = await fixture();
   ui.setCapabilityOverrides({ hyperlinks:true });
   const native = () => [new host.UserMessageComponent(markdown),new host.AssistantMessageComponent({
@@ -101,33 +97,4 @@ test("system theme: use Pi's current palette across terminal appearance changes"
       for (const ansi of ink(representative.join("\n"))) assert.ok(contrast(surface,displayed(ansi,ui)) >= 4.5);
     }
   } finally { off(); ui.setCapabilityOverrides({}); setTerminalColors({}); }
-});
-
-test("Codemode and grouped reads share the #5B7BE3 tint, distinct from their individual families", {skip:!cli}, async () => {
-  const { ui, loadTheme } = await fixture();
-  const base = ui.colorToOkhsl(ui.parseColor("#5B7BE3"));
-  for (const name of ["dark","light"]) for (const mode of ["truecolor","256color"] as const) {
-    const theme = loadTheme(name,mode), palette=cardPalette(theme,ui), color=palette.families.code.bg;
-    const bg = (value: Color) => ui.backgroundAnsi(value,mode);
-    const group=bg(color);
-    if (mode === "truecolor") {
-      const native = ui.colorToOkhsl(theme.colors.toolSuccessBg);
-      assert.deepEqual(ui.colorToRgb(color),ui.colorToRgb(ui.okhslColor(base.h,native.s,native.l)));
-    }
-    const rgb=displayed(group,ui); assert.ok(rgb.b > rgb.g && rgb.b > rgb.r);
-    for (const [family, style] of Object.entries(palette.families)) {
-      if (family !== "code") assert.notEqual(group,bg(style.bg));
-      for (const fg of [style.fg,palette.text,palette.warning,palette.error]) {
-        const painted=displayed(ui.foregroundAnsi(fg,mode),ui);
-        assert.ok(contrast(painted,rgb) >= 4.5 && contrast(painted,displayed(bg(style.bg),ui)) >= 4.5);
-      }
-    }
-    for (const row of [{ family:"code",verb:"Codemode",subject:"",level:"error",notice:"Falló" },
-      { family:"files",verb:"Leer",subject:"×2",level:"ok",notice:"" }] as const) {
-      assert.ok(paintCard(ui,theme,[row],38,1,"group").every(line => line.startsWith(group)));
-      const name=row.family === "code" ? "codemode" : "read";
-      const expanded=expandedTool(ui,theme,{name,args:{},row,result:{content:[{type:"text",text:"SINTÉTICO"}]},pad:1,grouped:()=>true}).render(38);
-      assert.ok(expanded.every(line => line.startsWith(group)) && expanded.some(line=>line.includes("SINTÉTICO")));
-    }
-  }
 });

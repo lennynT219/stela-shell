@@ -104,6 +104,7 @@ test("notifications share the left edge; zero padding, unavailable color and hid
   });
   withColor(undefined,"xterm",()=>{
     assert.deepEqual(paintCard(ui,t,[],88,1),[]);
+    assert.deepEqual(paintCard(ui,t,[row],0,1),[]);
     const msg={role:"custom" as const,customType:"stela-session",display:true,timestamp:1,details:{fromName:"Diseño"},content:"Mensaje"};
     for (const expanded of [false,true]) {
       const lines=familyMessage("sessions",ui)(msg,{expanded,outputPad:1,keyText:()=>"",keyHint:()=>""},t)!.render(88);

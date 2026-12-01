@@ -51,6 +51,9 @@ test("the pending card selects its icon before execution; a fast result does not
 test("Codemode represents its own card and keeps its sign through nested and final results", () => {
   const { faces, begin, update, finish, emit } = setup();
   const script = tool("script", "codemode"), block = call("script", "codemode");
+  const late = call("late", "edit", "script");
+  emit("tool_execution_start", late); // No parent card yet.
+  assert.equal(faces.visible, undefined);
   begin();
   update("toolcall_start", [script]);
   assert.equal(faces.visible, "codemode");
@@ -63,6 +66,8 @@ test("Codemode represents its own card and keeps its sign through nested and fin
     assert.equal(faces.visible, "codemode");
   }
   emit("tool_execution_end", block);
+  emit("tool_execution_start", late);
+  emit("tool_execution_end", late);
   assert.equal(faces.visible, "codemode");
   begin();
   update("text_start", [text("")]);
@@ -73,6 +78,15 @@ test("Codemode represents its own card and keeps its sign through nested and fin
   assert.equal(faces.working, true);
   emit("agent_settled");
   assert.equal(faces.working, false);
+  emit("tool_execution_start", late);
+  assert.equal(faces.visible, undefined);
+  emit("agent_start");
+  emit("tool_execution_start", call("next", "write"));
+  for (const child of [late, call("other-child", "bash", "next")]) {
+    emit("tool_execution_start", child);
+    emit("tool_execution_end", child);
+    assert.equal(faces.visible, "write");
+  }
 });
 
 test("new cards win over already seen text, repainting and an old tool's progress", () => {
@@ -106,6 +120,9 @@ test("fallback card creation, non-streamed replies and session boundaries do not
   finish(text("Respuesta recibida de una vez."));
   emit("tool_execution_start", call("two", "write"));
   emit("agent_settled", { aborted: true });
+  const late = call("late-after-abort", "edit", "two");
+  emit("tool_execution_start", late);
+  emit("tool_execution_end", late);
   assert.equal(faces.visible, undefined);
   emit("agent_start");
   begin();
