@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Component, TUI } from "@earendil-works/pi-tui";
+import { isCardIconFrameObserver } from "../blocks/card-icons.ts";
 
 type FocusHost = TUI & { getFocusedComponent?(): Component | null };
 export interface EditorCaption {
@@ -32,10 +33,10 @@ export function registerUsageFooter(pi: ExtensionAPI, truncate: (s:string,w:numb
   const owner = (host: FocusHost, footer: Component) => {
     const focus = host.getFocusedComponent?.();
     if (!focus || !editors.get(focus)?.()) return undefined;
-    // Pi 1.6 mounts editor / belowEditor widgets / footer in both modes. Do not
-    // reorder widgets, draw in dialogs, or assume adjacency in a different layout.
+    // Pi mounts editor / belowEditor widgets / footer in both modes. The card
+    // observer renders no rows; any other widget must keep its place before the footer.
     const [input, widgets, end] = host.children.slice(-3).map(c => (c as { children?: Component[] }).children);
-    return input?.length === 1 && input[0] === focus && widgets?.length === 0 &&
+    return input?.length === 1 && input[0] === focus && widgets?.every(isCardIconFrameObserver) &&
       end?.length === 1 && end[0] === footer ? focus : undefined;
   };
   pi.on("session_start", (_e, ctx) => {

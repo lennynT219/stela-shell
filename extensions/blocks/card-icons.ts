@@ -11,6 +11,10 @@ const isArt = (s: string): s is Art => Object.hasOwn(CARD_ICON_MASKS,s);
 const { widthPx: WIDTH, heightPx: HEIGHT } = CARD_ICON_SIZE;
 const COLUMNS = 2, ROWS = 1;
 const SETTINGS_KEY = "stela-card-icons";
+const frameObservers = new WeakSet<object>();
+
+/** Only our own always-zero-row widget can be ignored when docking the footer. */
+export const isCardIconFrameObserver = (component: object): boolean => frameObservers.has(component);
 
 function chunk(type: string, data: Buffer) {
   const out = Buffer.alloc(data.length + 12);
@@ -164,7 +168,9 @@ export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["car
     if (ctx.mode !== "tui") return;
     ctx.ui.setWidget(SETTINGS_KEY,tui => {
       reference=tui; connect(tui);
-      return { render() { if (reference === tui) connect(tui); return []; }, invalidate() {}, dispose:stop };
+      const observer = { render() { if (reference === tui) connect(tui); return []; }, invalidate() {}, dispose:stop };
+      frameObservers.add(observer);
+      return observer;
     },{placement:"belowEditor"});
   });
   pi.on("session_shutdown",stop);
