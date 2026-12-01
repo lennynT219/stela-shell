@@ -62,7 +62,7 @@ export function batchLines(details: unknown, live: readonly Fact[], expanded: bo
     if (!row.subject && c.status !== "running" && ["ss_knowledge_read","ss_knowledge_update","ss_knowledge_create","ss_knowledge_rename"].includes(c.name)) row.subject = "título no disponible";
     const canFold = !expanded && c.status === "ok" && row.level === "ok" && fact && !fact.image && foldable(c.name);
     if (canFold && group === c.name) {
-      count++; const leader = rows[rows.length-1]; leader.subject = `×${count}`; leader.notice = "";
+      count++; const leader = rows[rows.length-1]; leader.groupCount = count; leader.subject = `×${count}`; leader.notice = "";
     } else { group = canFold ? c.name : ""; count = 1; rows.push(expanded ? { ...row, record: c } : row); }
   }
   return rows;

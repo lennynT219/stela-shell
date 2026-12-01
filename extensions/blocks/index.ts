@@ -21,7 +21,7 @@ function toolView(name: Tool, draw: Drawing, groups: ReadGroups, batches: Batche
       if (!c.isPartial || state.hasResult) return empty;
       const row: Line={...base,level:"pending",notice:name==="codemode" ? "En curso" : "Pendiente"};
       const pending = c.expanded ? expandedTool(draw,theme,{name,args,row,partial:true,pad:c.outputPad,grouped:()=>name==="codemode"})
-        : {render:(w:number)=>paintCard(draw,theme,[row],w,c.outputPad,layout),invalidate(){}};
+        : {render:(w:number)=>paintCard(draw,theme,[row],w,c.outputPad,layout,false,false),invalidate(){}};
       // Pi mounts both slots. Once the first partial/final result arrives, it owns the entire card.
       return {render:w=>state.hasResult?[]:pending.render(w), invalidate:()=>pending.invalidate()};
     },
@@ -59,7 +59,7 @@ function toolView(name: Tool, draw: Drawing, groups: ReadGroups, batches: Batche
       const summary: Component = { render(w) {
         const count = canGroup && !c.expanded ? groups.count(c.toolCallId) : 1;
         if (!count) return [];
-        if (count > 1) return paintCard(draw,theme,[{ ...row, subject: `×${count}`, notice: "" }],w,c.outputPad,"group");
+        if (count > 1) return paintCard(draw,theme,[{ ...row, groupCount: count, subject: `×${count}`, notice: "" }],w,c.outputPad,"group");
         return paintCard(draw,theme,rows,w,c.outputPad,grouped()?"group":layout);
       }, invalidate() {} };
       return summary;

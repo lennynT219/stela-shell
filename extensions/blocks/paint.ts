@@ -1,6 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Color, Component } from "@earendil-works/pi-tui";
-import { FAMILIES, type Family, type Line, type Tool } from "./families.ts";
+import { cardWords, FAMILIES, type Family, type Line, type Tool } from "./families.ts";
+import { paintLeftRule } from "./left-rule.ts";
 import { cardPalette, cardSurface, surfaceBackground, surfaceTitle, type CardSurface, type ColorTools } from "./palette.ts";
 
 export interface Drawing extends ColorTools {
@@ -11,100 +12,128 @@ export interface Drawing extends ColorTools {
   allocateImageId?: typeof import("@earendil-works/pi-tui").allocateImageId;
   getCellDimensions?: typeof import("@earendil-works/pi-tui").getCellDimensions;
   renderImage?: typeof import("@earendil-works/pi-tui").renderImage;
-  cardIcon?(tool: Tool, fallback: string, ink: Color): string;
+  cardIcon?(tool: Tool, fallback: string, ink: Color, margin?: number, cardWidth?: number): string;
   highlightCode?(code: string, language?: string): string[];
   getLanguageFromPath?(path: string): string | undefined;
 }
 export const empty: Component = { render: () => [], invalidate() {} };
-export function titleIcon(draw: Drawing, family: Family, tool: Tool | undefined, ink: Color) {
+export function titleIcon(draw: Drawing, family: Family, tool: Tool | undefined, ink: Color, margin?: number, width?: number) {
   const fallback = FAMILIES[family][0];
-  return tool && draw.cardIcon ? draw.cardIcon(tool,fallback,ink) : fallback;
+  return tool && draw.cardIcon ? draw.cardIcon(tool,fallback,ink,margin,width) : fallback;
 }
 export type CardLayout = "individual" | "group";
 const SEP = " · ";
-// Short forms of display labels only. Never truncate an outcome into its opposite (e.g. “Guardada” alone).
-const brief = new Map(Object.entries({
-  "Guardado sin confirmar": "Sin confirmar", "relectura no confirmada": "no verif.",
-  "Ámbito cambiado": "ámb. camb.", "Escritura pausada": "pausa", "Aceptado para entrega": "Para entrega",
-  "Cancelación solicitada": "Cancel. solicitada", "Cancelación en curso": "Cancel. en curso",
-  "Sin detalle del resultado": "Sin detalle", "Resultado no confirmado": "Sin confirmar",
-}));
+export const flag = (r: Line) => r.level === "error" ? "✗" : r.level === "warn" ? "!" : r.level === "pending" ? "…" : "";
+// Bidi/control bytes in persisted messages/results are not terminal instructions. Keep paragraph structure in expanded text.
+export function literal(s: string) { return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\p{Cf}\p{Zl}\p{Zp}]/gu,c => [...c].map(k => `\\u{${k.codePointAt(0)!.toString(16)}}`).join("")); }
 
-/** Folded content has two lines per card or one per group member. Only expansion can wrap. */
+/** Folded and expanded cards share one frame. Pi owns the separate gap between tools. */
+export function cardFrame(draw: Drawing, theme: Theme, surface: CardSurface, width: number, pad: number) {
+  const p = cardPalette(theme,draw), bg = surfaceBackground(p,surface), detail = p.details[surface];
+  // Respect outputPad=0 and leave room for actual text when the Panel makes the chat very narrow.
+  const margin = pad > 0 ? Math.min(4, pad + (width >= 64 ? 2 : width >= 32 ? 1 : 0), Math.floor(width/8)) : 0;
+  const room = Math.max(1,width - 2*margin), inset = Math.min(3,Math.max(0,room-12));
+  const size = draw.visibleWidth;
+  const solid = (row: string) => theme.style(row,{bg});
+  const soft = (s: string) => s ? theme.style(s,{fg:detail}) : "";
+  const action = (family: Family, label: string, tool?: Tool) => {
+    const fg = surfaceTitle(p,surface,family);
+    return theme.style([titleIcon(draw,family,tool,fg,margin,width),label].filter(Boolean).join(" "),{fg,bold:true});
+  };
+  const notice = (r: Line) => {
+    const s = [flag(r),r.notice].filter(Boolean).join(" ");
+    return s ? theme.style(s,{fg:r.level === "error" ? p.error : r.level === "warn" ? p.warning : p.text}) : "";
+  };
+  function lines(styled: string, indent = 0, expanded?: boolean): string[] {
+    const glyph = expanded ? "▾" : "▸";
+    const mark = expanded !== undefined && room >= 12 && size(glyph) === 1 ? glyph : "";
+    const available = Math.max(1,room-indent-(mark ? 2 : 0));
+    const wrapped = size(styled) <= available ? [styled] : draw.wrapTextWithAnsi(styled,available);
+    return wrapped.map((part,i) => {
+      // Only Pi's own styles/highlighting can contribute SGR. A syntax reset must not punch a hole in the fill.
+      const text = draw.truncateToWidth(part,available,"…").replace(/\x1b\[(?:0|49)?m/gu,"\x1b[22;23;24;39m");
+      const triangle = i === 0 ? mark : "";
+      return " ".repeat(margin+indent) + text + " ".repeat(Math.max(0,room-indent-size(text)-triangle.length)) +
+        soft(triangle) + " ".repeat(margin);
+    });
+  }
+  function subject(r: Pick<Line,"family" | "subject">): string[] {
+    if (!r.subject) return [];
+    if (r.family !== "files" || size(r.subject) <= room-inset) return lines(soft(r.subject),inset);
+    // Prefer a pathname boundary without losing a separator or making up an ellipsis. Pi wraps long components.
+    const parts: string[] = []; let current = "";
+    for (const part of r.subject.split(/(?<=[/\\])/u)) {
+      if (current && size(current+part) > room-inset) { parts.push(current); current = ""; }
+      current += part;
+    }
+    if (current) parts.push(current);
+    return parts.flatMap(s => lines(soft(s),inset));
+  }
+  function finish(rows: string[]) {
+    if (!rows.length) return [];
+    const blank = " ".repeat(width);
+    return paintLeftRule(draw,theme,bg,[blank,...rows,blank],margin);
+  }
+  return {p, room, inset, size, soft, action, notice, lines, subject, finish, solid};
+}
+type Frame = ReturnType<typeof cardFrame>;
+
+/** Don't turn a cramped folded viewport into a column of individual letters or cut a qualified receipt into success. */
+function narrowLine(f: Frame, r: Line): string[] {
+  const mark=flag(r), full=f.notice(r) || f.action(r.family,r.verb,r.tool);
+  if (f.size(full)<=f.room) return f.lines(full);
+  if (!mark) return f.lines(f.soft(f.room>=11 ? "Ver detalle" : "…"));
+  const hint=r.level === "error" ? "Ver error" : r.level === "warn" ? "Ver aviso" : "En curso";
+  return f.lines(f.notice({...r,notice:f.size(mark+" "+hint)<=f.room ? hint : ""}));
+}
+function childLines(f: Frame, row: Line): string[] {
+  const r=cardWords(row);
+  if (f.room<12) return narrowLine(f,r);
+  const title=f.action(r.family,r.verb,r.tool), state=f.notice(r);
+  // Members are detail, not new cards. Put a whole notice next to its action if it fits; otherwise
+  // start it underneath. The target stays visible even at 38 columns, with no spacer before the next child.
+  if (state) {
+    const same = title+"  "+state;
+    const head = f.size(same)<=f.room ? f.lines(same) : [...f.lines(title),...f.lines(state,f.inset)];
+    return [...head,...f.subject(r)];
+  }
+  const joined = title+(r.subject ? f.soft((r.groupCount || /^[→×]/u.test(r.subject) ? " " : SEP)+r.subject) : "");
+  return f.size(joined)<=f.room ? f.lines(joined) : [...f.lines(title),...f.subject(r)];
+}
+
+function rootLines(f: Frame, rows: readonly Line[], expanded?: boolean): string[] {
+  if (f.room<12 && !expanded) return rows.flatMap(row=>narrowLine(f,cardWords(row)));
+  const [root,...children]=rows, r=cardWords(root), script=r.family === "code";
+  const inTitle=script || !!r.groupCount;
+  let title=f.action(r.family,r.verb,r.tool)+(inTitle && r.subject ? f.soft((r.groupCount ? " " : SEP)+r.subject) : "");
+  const body: string[]=[];
+  const state=f.notice(r);
+  if (script && state && (!r.subject || f.size(title+SEP+state)+2<=f.room)) title+=f.soft(SEP)+state;
+  else if (state) {
+    // Qualifiers (unconfirmed, paused, denied, etc.) are text, never inferred from the color or the title.
+    const pair=r.subject && !inTitle ? f.soft(r.subject+SEP)+state : "";
+    if (pair && f.size(pair)<=f.room-f.inset) body.push(...f.lines(pair,f.inset));
+    else { body.push(...f.lines(state,f.inset)); if (!inTitle) body.push(...f.subject(r)); }
+  } else if (!inTitle) body.push(...f.subject(r));
+  for (const child of children) body.push(...childLines(f,child));
+  return f.lines(title,0,expanded).concat(body);
+}
+
+/** One action or group member, without a card-level edge. */
 export function paint(draw: Drawing, theme: Theme, row: Line, width: number, pad = 0, layout: CardLayout = "individual", expanded = false,
   surface: CardSurface = cardSurface(row.family,layout === "group")): string[] {
   if (width < 1) return [];
-  const palette = cardPalette(theme,draw);
-  const fg = surfaceTitle(palette,surface,row.family), icon = titleIcon(draw,row.family,row.tool,fg);
-  const bg = surfaceBackground(palette,surface), detail = palette.details[surface];
-  const inset = " ".repeat(Math.min(4, Math.max(0,pad), Math.floor(width/12)));
-  const room = width - inset.length, size = draw.visibleWidth;
-  const clip = (s: string, n: number) => n > 0 ? draw.truncateToWidth(s,n,"…") : "";
-  const frame = (s: string) => {
-    const line = clip(s,room);
-    return theme.style(inset + line + " ".repeat(Math.max(0,room-size(line))), { bg });
-  };
-  const title = [icon,row.verb].filter(Boolean).join(" ");
-  const join = row.verb.endsWith(" de") || /^[→×]/u.test(row.subject) ? " " : SEP;
-  const mark = row.level === "error" ? "✗" : row.level === "warn" ? "!" : row.level === "pending" ? "…" : "";
-  const marked = (s: string) => [mark,s].filter(Boolean).join(" ");
-  const notice = marked(row.notice);
-  const statusInk = row.level === "error" ? palette.error : row.level === "warn" ? palette.warning : palette.text;
-  const compose = (heading: string, subject: string, status: string) => [
-    heading && theme.style(heading,{ fg, bold: true }),
-    subject && theme.style((heading ? join : "") + subject,{ fg: detail }),
-    status && ((heading || subject ? theme.style(SEP,{ fg: detail }) : "") + theme.style(status,{ fg: statusInk })),
-  ].join("");
-  const single = layout === "individual";
-  const heading = single ? "" : title;
-  const details = row.subject || (!heading && !notice ? "Sin detalle" : "");
-  const full = compose(heading,details,notice);
-  const top = single ? [frame(compose(title,"",""))] : [];
-  if (size(full) <= room) return [...top,frame(full)];
-  if (expanded) return [...top,...draw.wrapTextWithAnsi(full,room).map(frame)];
-  // Keep Codemode and its count together at narrow widths, without hiding failure/warning text.
-  if (row.family === "code" && notice) return [frame(compose(title,details,"")),frame(compose("","",notice))];
-  if (!notice) return [...top,frame(full)];
-
-  // In a cramped individual card the path/name can share the title line, leaving the whole second line for status.
-  if (single && details) top[0] = frame(compose(title,details,""));
-  let label = heading;
-  const parts = row.notice.split(SEP);
-  const candidates = [notice, marked(parts.map(part => brief.get(part) ?? part).join("/"))];
-  if (row.family === "memory" && ["Guardada","Sin cambios"].includes(parts[0]) && parts.includes("relectura no confirmada") && parts.length > 2) {
-    // Retain the receipt AND its missing verification; the ellipsis points to other details on expansion.
-    candidates.push(marked(`${parts[0]} no verif.${parts.includes("Escritura pausada") ? "/pausa" : ""}…`));
-  }
-  if (parts.length > 1 && parts.includes("Escritura pausada")) candidates.push(marked("Escritura pausada…"));
-  const fits = (head: string, status: string) => size(head) + (head ? SEP.length : 0) + size(status) <= room;
-  // Prefer a complete notice (long or short form) over preserving every letter of the action name.
-  let status = candidates.slice(0,2).find(s => fits(label,s)) ?? candidates.find(s => fits(label ? "…" : "",s));
-  if (!status) {
-    const hint = row.level === "error" ? "Ver error" : row.level === "warn" ? "Ver aviso" : row.level === "pending" ? "En curso" : "Ver resultado";
-    status = size(marked(hint)) <= room ? marked(hint) : mark || "…";
-  }
-  const titleRoom = room - size(status) - SEP.length;
-  if (size(label) > titleRoom) label = label && size(row.verb) <= titleRoom ? row.verb : clip(label,titleRoom);
-  const spare = room - size(label) - (label ? size(join) : 0) - SEP.length - size(status);
-  const subject = !single && spare >= 2 ? clip(details,spare) : "";
-  return [...top,frame(compose(label,subject,status))];
+  const f=cardFrame(draw,theme,surface,width,pad);
+  const rows = layout === "group" && row.family !== "code" ? childLines(f,row) : rootLines(f,[row],expanded);
+  return rows.map(f.solid);
 }
-/** Like a sent message in Pi: one painted row at either edge of a visible card, not of each member. */
-export function padCard(theme: Theme, bg: Color, width: number, lines: string[]): string[] {
-  if (width < 1 || !lines.length) return lines;
-  const edge = theme.style(" ".repeat(width), { bg });
-  return [edge, ...lines, edge];
-}
-
 export function paintCard(draw: Drawing, theme: Theme, rows: readonly Line[], width: number, pad: number,
-  layout: CardLayout = "individual", expanded = false): string[] {
+  layout: CardLayout = "individual", expanded = false, disclosure = true): string[] {
   if (width < 1 || !rows.length) return [];
-  // A batch uses the parent surface even when its children have different title colors.
-  const surface = cardSurface(rows[0].family,layout === "group");
-  const bg = surfaceBackground(cardPalette(theme,draw),surface);
-  return padCard(theme,bg,width,rows.flatMap(row => paint(draw,theme,row,width,pad,layout,expanded,surface)));
+  const f=cardFrame(draw,theme,cardSurface(rows[0].family,layout === "group"),width,pad);
+  return f.finish(rootLines(f,rows,disclosure ? expanded : undefined));
 }
 
-export const lineBlock = (draw: Drawing, theme: Theme, row: Line, pad = 0, expanded = false): Component => ({ render: w => paintCard(draw,theme,[row],w,pad,"individual",expanded), invalidate() {} });
-// Bidi/control bytes in persisted messages/results are not terminal instructions. Keep paragraph structure in expanded text.
-export function literal(s: string) { return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\p{Cf}\p{Zl}\p{Zp}]/gu,c => [...c].map(k => `\\u{${k.codePointAt(0)!.toString(16)}}`).join("")); }
+export const lineBlock = (draw: Drawing, theme: Theme, row: Line, pad = 0): Component => ({
+  render: w => paintCard(draw,theme,[row],w,pad,"individual",false,false), invalidate() {},
+});

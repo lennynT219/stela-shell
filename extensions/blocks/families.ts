@@ -22,7 +22,20 @@ export type Tool = keyof typeof TOOLS;
 export const known = (s: unknown): s is Tool => typeof s === "string" && Object.hasOwn(TOOLS, s);
 export const foldable = (s: string) => s === "read" || s === "ss_web_read" || s === "ss_web_search";
 export type Level = "ok" | "pending" | "warn" | "error";
-export interface Line { family: Family; verb: string; subject: string; level: Level; notice: string; tool?: Tool }
+export interface Line { family: Family; verb: string; subject: string; level: Level; notice: string; tool?: Tool; groupCount?: number }
+
+// Presentation only. A pending call, denial, ambiguous receipt or partial result keeps the action verb.
+export const COMPLETED_TITLES = { edit: "Archivo editado", write: "Archivo escrito", ss_memory_save: "Memoria guardada" } as const;
+export function cardWords(row: Line): Line {
+  const ok = row.level === "ok";
+  if (ok && row.tool === "edit" && row.notice === "Editado") return { ...row, verb: COMPLETED_TITLES.edit, notice: "" };
+  if (row.tool === "write") return ok && row.notice === "Escrito"
+    ? { ...row, verb: COMPLETED_TITLES.write, notice: "" } : { ...row, verb: "Escribir archivo" };
+  if (row.tool === "ss_memory_save") return ok && row.notice === "Guardada · verificada"
+    ? { ...row, verb: COMPLETED_TITLES.ss_memory_save, subject: ["Relectura confirmada",row.subject].filter(Boolean).join(" · "), notice: "" }
+    : { ...row, verb: "Guardar memoria" };
+  return row;
+}
 
 /** User-provided names, paths and terminal output are text, never terminal sequences or line breaks. */
 export function short(v: unknown, max = 160): string {

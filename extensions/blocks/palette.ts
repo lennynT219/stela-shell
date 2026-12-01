@@ -12,20 +12,20 @@ interface CardPalette {
   text: Color; warning: Color; error: Color; added: Color;
 }
 
-// The approved dark/light fills. Indexed equivalents are chosen together so automatic
-// quantization cannot merge cards with one another or with the sent message.
+// Wide-card mockup: the family solids mixed 8% toward #1B1D24 / #FBFCFE in sRGB.
+// Retain the independently selected indices; automatic quantization merges families.
 const FILLS = {
-  readGroup: [0x174e5e, 0xcdeffb, 23, 159],
-  files:     [0x2e4056, 0xc9d5e4, 60, 146],
-  web:       [0x073d53, 0xaadaf2, 25, 117],
-  sessions:  [0x2d5374, 0xc2e2ff, 26, 153],
-  terminal:  [0x4c2e58, 0xe8cff2, 53, 225],
-  other:     [0x44525b, 0xd4e1e9, 61, 152],
-  code:      [0x192d51, 0xb0c3e5, 18, 110],
-  knowledge: [0x3d4166, 0xc7cdfb, 55, 147],
-  memory:    [0x382851, 0xcabde5, 54, 183],
-  tasks:     [0x524d70, 0xe6e3ff, 97, 189],
-  images:    [0x643f63, 0xe6b7e3, 96, 182],
+  readGroup: [0x174a59, 0xd1f0fb, 23, 159],
+  files:     [0x2c3d52, 0xcdd8e6, 60, 146],
+  web:       [0x093a4f, 0xb0ddf3, 25, 117],
+  sessions:  [0x2c4f6e, 0xc7e4ff, 26, 153],
+  terminal:  [0x482d54, 0xead3f3, 53, 225],
+  other:     [0x414e57, 0xd7e3eb, 61, 152],
+  code:      [0x192c4d, 0xb6c8e7, 18, 110],
+  knowledge: [0x3a3e61, 0xcbd1fb, 55, 147],
+  memory:    [0x36274d, 0xcec2e7, 54, 183],
+  tasks:     [0x4e496a, 0xe8e5ff, 97, 189],
+  images:    [0x5e3c5e, 0xe8bde5, 96, 182],
 } satisfies Record<CardSurface, [darkRgb: number, lightRgb: number, darkIndex: number, lightIndex: number]>;
 
 // Keep titles distinct after xterm quantization. Some bright dark-mode fills

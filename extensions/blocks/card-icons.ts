@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { Color, TUI } from "@earendil-works/pi-tui";
-import { FAMILIES, TOOLS, type Tool } from "./families.ts";
+import type { TUI } from "@earendil-works/pi-tui";
+import { COMPLETED_TITLES, FAMILIES, TOOLS } from "./families.ts";
 import { CARD_ICON_MASKS, CARD_ICON_SIZE } from "./card-icon-art.ts";
 import type { Drawing } from "./paint.ts";
 
@@ -39,7 +39,10 @@ function tint(name: Art, rgb: string): string {
 // Pi 1.7's fullscreen viewport calls this final normalization step AFTER layout, overlays, search,
 // selection and cursor extraction, but BEFORE frame diffing and Kitty placement management.
 // An image emitted by a card component would instead make the whole title row non-text to Pi.
+type Span = { start: number; end: number };
+type MeasureSelection = (line: string, row: number, selection: unknown, minColumn?: number, maxColumn?: number) => Span;
 type FullscreenFrame = TUI & {
+  getSelectionColumns?: MeasureSelection;
   altScreenActive: boolean;
   imageProtocol: string | null;
   activeSearch?: unknown;
@@ -54,11 +57,23 @@ const fullscreen = (value: unknown): value is FullscreenFrame => {
     typeof t.applyLineResets === "function" && typeof t.hasOverlay === "function";
 };
 
+// Shadow only this renderer, never its prototype. Restore exactly its previous property on detach.
+function replaceMethod<T extends FullscreenFrame, K extends keyof T>(host: T, key: K, replacement: T[K]) {
+  const own = Object.getOwnPropertyDescriptor(host,key);
+  if (own ? !(own.configurable && own.writable) : !Object.isExtensible(host)) return;
+  Object.defineProperty(host,key,own ? {...own,value:replacement} : {configurable:true,writable:true,value:replacement});
+  return () => {
+    if (host[key] !== replacement) return;
+    if (own) Object.defineProperty(host,key,own);
+    else Reflect.deleteProperty(host,key);
+  };
+}
+
 export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["cardIcon"] {
   const { allocateImageId, renderImage, getCellDimensions, getCapabilities } = draw;
   if (!allocateImageId || !renderImage || !getCellDimensions || !getCapabilities || process.env.NO_COLOR || process.env.TERM === "dumb") return;
   const prefix = `\x1b_ss-card:${randomBytes(8).toString("hex")}:`;
-  const marker = new RegExp(`${prefix}([a-z_]+):([0-9a-f]{6})\\x07`,"u");
+  const marker = new RegExp(`${prefix}([a-z_]+):([0-9a-f]{6}):(\\d+):(\\d+)\\x07`,"u");
   const markers = new RegExp(marker.source,"gu");
   const pngs = new Map<string,string>();
   let reference: TUI | undefined, host: FullscreenFrame | undefined, detach: (() => void) | undefined;
@@ -71,15 +86,26 @@ export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["car
     detach?.();
     if (!fullscreen(renderer) || getCapabilities().images !== "kitty") return;
     const original = renderer.applyLineResets;
-    const own = Object.getOwnPropertyDescriptor(renderer,"applyLineResets");
-    if ((!own && !Object.isExtensible(renderer)) || (own && !(own.configurable && own.writable))) return;
+    const measure = renderer.getSelectionColumns;
+    let spans: Map<number,Span> | undefined;
+    function observe(this: FullscreenFrame, ...args: Parameters<MeasureSelection>) {
+      const span = measure!.apply(this,args);
+      // Pi 1.7's paint pass supplies both clip columns and projects the selection into screen cells.
+      // Clipboard reads omit the clip; their document coordinates must never be used to place a stamp.
+      const [line,row,,left,right] = args;
+      if (left !== undefined && right !== undefined && span.start < span.end && line.includes(prefix))
+        (spans ??= new Map()).set(row,span);
+      return span;
+    }
     const placed: Array<{ key: string; sequence: string } | undefined> = [];
     function frame(this: FullscreenFrame, lines: string[]) {
+      const selected = spans; spans = undefined; // consume only this frame, even on a text-only pass
       const text = original.call(this,lines);
       if (!text.some(line => line.includes(prefix))) return text;
       // The stop/export pass has no active alternate screen. Regular mode keeps native text scrollback.
       const graphics = this.altScreenActive && this.imageProtocol === "kitty" && getCapabilities!().images === "kitty" &&
-        pi.getSettings().terminal?.showImages !== false && !this.hasOverlay() && !this.activeSearch && !this.hasActiveSelection();
+        pi.getSettings().terminal?.showImages !== false && !this.hasOverlay() && !this.activeSearch &&
+        (this.getSelectionColumns === observe || !this.hasActiveSelection());
       if (!graphics) return text.map(line => line.includes(prefix) ? line.replace(markers,"") : line);
       const { widthPx, heightPx } = getCellDimensions!(), width = this.terminal.columns;
       // At most one retained image per viewport row, even after scrolling long histories.
@@ -93,9 +119,14 @@ export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["car
         const icon = FAMILIES[family][0], before = line.slice(0,match.index), tail = line.slice(match.index+match[0].length);
         const plain = before+tail;
         // Clipping and composition can remove part of a label. In that case keep the original text.
-        if (tail.includes(prefix) || !tail.startsWith(`${icon} ${verb}`) || draw.visibleWidth(icon) !== COLUMNS ||
+        const completed = Object.hasOwn(COMPLETED_TITLES,name) ? COMPLETED_TITLES[name as keyof typeof COMPLETED_TITLES] : undefined;
+        const hasLabel = tail.startsWith(`${icon} ${verb}`) || (completed !== undefined && tail.startsWith(`${icon} ${completed}`));
+        if (tail.includes(prefix) || !hasLabel || draw.visibleWidth(icon) !== COLUMNS ||
             draw.visibleWidth(plain) > width) return plain.replace(markers,"");
-        const column = draw.visibleWidth(before)+1;
+        const x = draw.visibleWidth(before), left = x-Number(match[3]), range = selected?.get(y);
+        // Select anywhere on this card's row, not necessarily its icon. A sidebar on the same row is separate.
+        if (range && range.end > left && range.start < left+Number(match[4])) return plain;
+        const column = x+1;
         const identity = `${name}:${rgb}`, key = `${identity}:${widthPx}:${heightPx}`;
         let stamp = placed[y];
         if (stamp?.key !== key) {
@@ -116,14 +147,13 @@ export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["car
         return `${before}  ${tail.slice(icon.length)}\x1b[${column}G${stamp.sequence}`;
       });
     }
-    renderer.applyLineResets = frame;
+    const restoreFrame = replaceMethod(renderer,"applyLineResets",frame);
+    if (!restoreFrame) return;
+    const restoreSelection = typeof measure === "function" ? replaceMethod(renderer,"getSelectionColumns",observe) : undefined;
     host=renderer;
     detach=() => {
-      detach=undefined; host=undefined;
-      if (renderer.applyLineResets === frame) {
-        if (own) Object.defineProperty(renderer,"applyLineResets",own);
-        else Reflect.deleteProperty(renderer,"applyLineResets");
-      }
+      detach=undefined; host=undefined; spans=undefined;
+      restoreSelection?.(); restoreFrame();
       // Drop component caches that may still contain our invisible annotations.
       renderer.invalidate();
     };
@@ -138,11 +168,12 @@ export function registerCardIcons(pi: ExtensionAPI, draw: Drawing): Drawing["car
     },{placement:"belowEditor"});
   });
   pi.on("session_shutdown",stop);
-  return (name: Tool, fallback: string, ink: Color) => {
+  return (name, fallback, ink, margin=0, cardWidth) => {
     if (!reference || reference.mode !== "fullscreen" || !isArt(name)) return fallback;
     connect(reference);
     if (!host) return fallback;
     const {r,g,b}=draw.colorToRgb(ink); // Indexed themes use the same reference xterm RGB as Pi.
-    return `${prefix}${name}:${Buffer.from([r,g,b]).toString("hex")}\x07${fallback}`;
+    // Carry cell geometry with the title: the final composed row may also contain a sidebar.
+    return `${prefix}${name}:${Buffer.from([r,g,b]).toString("hex")}:${margin}:${cardWidth ?? reference.terminal.columns}\x07${fallback}`;
   };
 }

@@ -82,7 +82,11 @@ export function outcome(name: string, base: Line, r: Result, partial = false, er
       v.notice = status === "unchanged" ? "Sin cambios" : status === "updated" ? "Actualizada" : status === "renamed" ? "Renombrada" : status === "created" ? "Creada" : "";
       break;
     case "write": v.notice = "Escrito"; break;
-    case "edit": v.notice = "Editado"; break;
+    case "edit":
+      // Native Pi returns its recorded diff after applying the edit. An empty/legacy result isn't evidence for a completed headline.
+      if (typeof d.diff === "string" && d.diff) v.notice = "Editado";
+      else { v.level = "warn"; v.notice = "Sin detalle del resultado"; }
+      break;
     case "ss_sessions_list":
       if (Array.isArray(d.peers)) {
         v.subject = plural(d.peers.length,"sesión","sesiones");
