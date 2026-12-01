@@ -27,8 +27,8 @@ def raster(svg):
 def decode(s): return Image.open(io.BytesIO(base64.b64decode(s, validate=True))).convert('RGBA')
 def eyes(im):  # strip away the sky; all masks are anchored to the same physical face
     return {i for i,(r,g,b,a) in enumerate(im.crop((42,51,102,95)).getdata()) if b > 209 and g > 128 and b-r > 65 and a == 255}
-def honey(im):
-    return frozenset(i for i,p in enumerate(im.resize((72,72),Image.Resampling.BOX).getdata()) if p==(241,210,157,255))
+def glyph(im):
+    return frozenset(i for i,(r,g,b,a) in enumerate(im.resize((72,72),Image.Resampling.BOX).getdata()) if b > 209 and g > 128 and b-r > 65 and a == 255)
 
 golds = [(222,160,20,255),(254,201,10,255),(255,227,103,255)]
 def gold(im): return {i for i,p in enumerate(im.getdata()) if p in golds}
@@ -71,16 +71,18 @@ for line in sys.stdin:
         if t==0: studies['focus']=eyes(im); assert 0 < len(eyes(im)) < .7*len(eyes(calm))
         assert eyes(im)==studies['focus']
     elif stage=='tool':
-        angle(im, t*18); sign=honey(im); lights=eyes(im)
+        angle(im, t*18); sign=glyph(im); full_sign=eyes(im)
         if t==0:
-            assert sign and sign not in broad and lights; broad.add(sign); tools[k]=(sign,lights)
-        assert (sign,lights)==tools[k], (k,t,'glyph or lights changed')
+            assert sign and sign not in broad and full_sign; broad.add(sign); tools[k]=(sign,full_sign)
+            assert (241,210,157,255) not in im.getdata(), (k,'unexpected honey pixel')
+            assert all(8 <= i % 60 < 52 for i in full_sign), (k,'blue pixel outside 72x72 glyph box')
+        assert (sign,full_sign)==tools[k], (k,t,'glyph changed during rotation')
         # Away from the instrument all 23 tools show the exact same sky, shadows and plates for this phase.
         ref=common.setdefault(t,im)
         if ref is not im:
             box=ImageChops.difference(ref,im).getbbox(alpha_only=False)
-            assert box is not None and box[0]>=54 and box[1]>=54 and box[2]<=93 and box[3]<=93, (k,t,box)
+            assert box is not None and box[0]>=50 and box[1]>=50 and box[2]<=94 and box[3]<=94, (k,t,box)
     else: assert stage=='calm' and im.tobytes()==calm.tobytes()
 assert len(tools)==23 and len(common)==20
 assert studies['z800']<studies['z1200']<studies['z1800'],studies
-print('Verified study key poses, 20 plate angles, 23 fixed honey glyphs, full PNGs and matching row crops')
+print('Verified study key poses, 20 plate angles, 23 fixed eye-blue glyphs, full PNGs and matching row crops')

@@ -13,7 +13,6 @@ IMAGES = Path(__file__).resolve().parents[3] / 'media/images'
 ATLAS = IMAGES / 'estudios-stela/gestos-herramientas/atlas-23/comparar.html'
 NS = '{http://www.w3.org/2000/svg}'
 SIZE, ROW = 144, 36
-HONEY = '#F1D29D'
 
 
 def render(svg):
@@ -40,7 +39,7 @@ def main():
     poses = [node.get('id') for node in defs.findall(NS + 'symbol') if node.get('id', '').startswith('p-ss-')]
     if len(set(poses)) != 23 or len(poses) != 23:
         raise ValueError('Expected 23 distinct StelaShell tool poses')
-    svg = ET.Element(NS + 'svg', {'width': '256', 'height': '256', 'color': HONEY})
+    svg = ET.Element(NS + 'svg', {'width': '256', 'height': '256'})
     svg.append(defs)
     face = ET.SubElement(svg, NS + 'use', {'width': '256', 'height': '256'})
     base = render(ET.parse(IMAGES / 'stela-luz-de-sonda.svg').getroot())

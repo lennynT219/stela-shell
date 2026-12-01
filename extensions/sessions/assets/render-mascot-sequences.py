@@ -88,7 +88,7 @@ def tool_scene():
     sky = ET.Element(SVG+'g')
     for x in list(core)[:2]: core.remove(x); sky.append(x)
     core.insert(0, sky)
-    root = ET.Element(SVG+'svg', {'width':'256','height':'256','color':'#F1D29D'}); root.append(defs)
+    root = ET.Element(SVG+'svg', {'width':'256','height':'256'}); root.append(defs)
     pose = ET.SubElement(root, SVG+'use', {'width':'256','height':'256'})
     names = [s.get('id')[5:] for s in defs.findall(SVG+'symbol') if s.get('id','').startswith('p-ss-')]
     if len(names) != 23 or len(set(names)) != 23: raise ValueError('Expected 23 distinct atlas instruments')

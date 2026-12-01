@@ -68,7 +68,7 @@ test("independent SVG key poses and all rotating atlas instruments match the dec
     for (const tool of tools) for (const [i,f] of [tool,...SPIN[tool]].entries()) yield row("tool",tool,i,f);
   }
   try { const r=await python([fixture("animated-art.py")],rows(),70_000);
-    if (r.status===77) return t.skip("Pillow or rsvg-convert unavailable"); assert.match(r.out,/23 fixed honey glyphs/);
+    if (r.status===77) return t.skip("Pillow or rsvg-convert unavailable"); assert.match(r.out,/23 fixed eye-blue glyphs/);
   } catch (e) { if ((e as NodeJS.ErrnoException).code==="ENOENT") return t.skip("Python unavailable"); throw e; }
 });
 

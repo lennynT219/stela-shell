@@ -33,31 +33,34 @@ def rgba(value):
 base = rgba(art['base'])
 assert base.size == (144, 144)
 honey = (241, 210, 157, 255)
+def eye_blue(p):
+    return p[3] == 255 and p[2] > 209 and p[1] > 128 and p[2] - p[0] > 65
 masks = set()
 for name, (full, inner1, inner2) in art['faces'].items():
     frame = rgba(full)
     assert frame.size == base.size and frame.getchannel('A').tobytes() == base.getchannel('A').tobytes(), name
+    assert honey not in frame.getdata(), (name, 'unexpected honey pixel')
     # Neither the silhouette, plates nor sky outside the instrument/eyes area may change.
     bounds = ImageChops.difference(frame.convert('RGB'), base.convert('RGB')).getbbox()
-    assert bounds and bounds[0] >= 44 and bounds[1] >= 56 and bounds[2] <= 100 and bounds[3] <= 92, (name, bounds)
+    assert bounds and bounds[0] >= 44 and bounds[1] >= 50 and bounds[2] <= 100 and bounds[3] <= 94, (name, bounds)
     for i, encoded in enumerate([art['bands'][0], inner1, inner2, art['bands'][3]]):
         band = rgba(encoded); assert band.size == (144, 36)
         assert band.tobytes() == frame.crop((0, i * 36, 144, (i + 1) * 36)).tobytes(), (name, i)
 
     # Independently position just this glyph, not its p-ss-* portrait. Use an opaque interior
     # mask so pixel rounding on the antialiased boundary isn't mistaken for another instrument.
-    root = ET.Element(ns + 'svg', {'viewBox': '6 6 244 244', 'color': '#F1D29D'})
+    root = ET.Element(ns + 'svg', {'viewBox': '6 6 244 244', 'color': '#4DCFFF'})
     ET.SubElement(root, ns + 'defs').append(drawings[name]); ET.SubElement(root, ns + 'use', {
-        'href': '#i-ss-' + name, 'x': '101', 'y': '104', 'width': '54', 'height': '54'})
+        'href': '#i-ss-' + name, 'x': '92', 'y': '92', 'width': '72', 'height': '72'})
     data = subprocess.check_output(['rsvg-convert', '-w', '576', '-h', '576'], input=ET.tostring(root))
     with Image.open(io.BytesIO(data)) as ink:
         for size in (144, 72):
             alpha = ink.getchannel('A').resize((size, size), Image.Resampling.BOX)
             shown = frame if size == 144 else frame.resize((size, size), Image.Resampling.BOX)
             solid = {i for i, a in enumerate(alpha.tobytes()) if a == 255}
-            matches = {i for i, pixel in enumerate(shown.getdata()) if pixel == honey}
+            matches = {i for i, pixel in enumerate(shown.getdata()) if eye_blue(pixel)}
             assert solid and solid <= matches, (name, size, len(solid - matches))
-            assert all(alpha.tobytes()[i] > 245 for i in matches), (name, size, 'honey outside the glyph')
+            assert all(alpha.tobytes()[i] > 120 for i in matches), (name, size, 'eye-blue outside the glyph')
             if size == 72:
                 mask = frozenset(matches); assert mask not in masks, (name, 'duplicate at display size'); masks.add(mask)
-print('23 atlas glyphs and four-row portraits verified')
+print('23 atlas eye-blue glyphs and four-row portraits verified')

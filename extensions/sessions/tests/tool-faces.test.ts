@@ -46,7 +46,7 @@ test("only a mounted TUI session owns faces; cleanup and navigation don't replay
   emit("session_shutdown", {}); emit("tool_execution_start", two); assert.equal(fresh.visible, undefined);
 });
 
-test("all 23 honey silhouettes match their atlas glyphs and each banded face recomposes the full PNG", t => {
+test("all 23 eye-blue silhouettes match their atlas glyphs and each banded face recomposes the full PNG", t => {
   const run = spawnSync("python3", ["-B", fixture("tool-face-art.py")], {
     input: JSON.stringify({ base: PANEL_PNG, bands: PANEL_BANDS, faces: TOOL_TILES }), encoding: "utf8", timeout: 45_000,
   });
@@ -56,7 +56,7 @@ test("all 23 honey silhouettes match their atlas glyphs and each banded face rec
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
 const scenarios = { fullscreen: "overlapping cards, nested Codemode, error and abort", regular: "the same transitions in four Kitty rows",
-  text: "text fallback during a call, without a graphics lane", catalog: "all 23 rotating honey icons during real, blocked attempts" };
+  text: "text fallback during a call, without a graphics lane", catalog: "all 23 rotating eye-blue icons during real, blocked attempts" };
 for (const [mode, what] of Object.entries(scenarios)) test(`Pi ${mode}: ${what}`, {
   skip: !cli || process.platform !== "linux", timeout: 60_000,
 }, async () => {
