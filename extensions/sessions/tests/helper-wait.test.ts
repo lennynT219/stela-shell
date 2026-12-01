@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { portraitSignatures, runPortraitFixture } from "./fixtures/portrait-signatures.ts";
 import { TASKS_EVENT } from "../../activity-events.ts";
 import { registerSubagents } from "../../subagents/index.ts";
 import type { RunResult } from "../../subagents/runner.ts";
-import { PANEL_PNG, PANEL_BANDS } from "../mascot-static-art.ts";
 
 test("the helper wait still delivers on completion and discards delivery on abort or navigation", async () => {
   for (const end of ["completed", "aborted", "navigation"] as const) {
@@ -47,12 +43,10 @@ test("the helper wait still delivers on completion and discards delivery on abor
 });
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
-test("Pi: helper wait, peer notice and result delivery preserve the static portrait and draft", {
+test("Pi: helper wait, peer notice and result delivery preserve the animated portrait and draft", {
   skip: !cli || process.platform !== "linux", timeout: 55_000,
 }, async () => {
-  const hashes = [PANEL_PNG, ...PANEL_BANDS].map(png => createHash("sha256").update(png, "base64").digest("hex"));
-  const { stdout } = await promisify(execFile)("python3", ["-B", fileURLToPath(new URL("./fixtures/helper-wait.py", import.meta.url)), process.execPath, cli!], {
-    env: { ...process.env, SS_FIXTURE_PORTRAIT: JSON.stringify(hashes) }, timeout: 50_000, maxBuffer: 512 * 1024,
-  });
+  const stdout = await runPortraitFixture(new URL("./fixtures/helper-wait.py", import.meta.url),
+    [process.execPath, cli!], { fullscreen: portraitSignatures(false), regular: portraitSignatures(true) }, 50_000);
   assert.match(stdout, /Verified helper wait in both layouts/);
 });

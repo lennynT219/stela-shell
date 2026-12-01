@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { portraitSignatures, runPortraitFixture } from "./fixtures/portrait-signatures.ts";
 import { TOOLS, type Tool } from "../../blocks/families.ts";
 import { ToolFaces, observeToolFaces } from "../mascot-tool-calls.ts";
 import { PANEL_BANDS, PANEL_PNG } from "../mascot-static-art.ts";
@@ -77,18 +76,14 @@ test("all 23 honey silhouettes match their atlas glyphs and each banded face rec
 });
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
-const scenarios = { fullscreen: "overlapping roots, nested Codemode, error and abort", regular: "the same transitions in four Kitty rows",
-  text: "text fallback during a call, without a graphics lane", catalog: "all 23 honey icons during real, blocked attempts" };
+const scenarios = { fullscreen: "overlapping cards, nested Codemode, error and abort", regular: "the same transitions in four Kitty rows",
+  text: "text fallback during a call, without a graphics lane", catalog: "all 23 rotating honey icons during real, blocked attempts" };
 for (const [mode, what] of Object.entries(scenarios)) test(`Pi ${mode}: ${what}`, {
   skip: !cli || process.platform !== "linux", timeout: 60_000,
 }, async () => {
-  const sha = (s: string) => createHash("sha256").update(Buffer.from(s, "base64")).digest("hex");
-  const ids = Object.keys(TOOLS) as Tool[];
-  const expected = Object.fromEntries(ids.map(name => { const [full, a, b] = TOOL_TILES[name];
-    return [name, [full, PANEL_BANDS[0], a, b, PANEL_BANDS[3]].map(sha)]; }));
-  expected.calm = [PANEL_PNG, ...PANEL_BANDS].map(sha);
-  const { stdout } = await promisify(execFile)("python3", ["-B", fixture("tool-faces.py"), process.execPath, cli!, mode], {
-    timeout: 55_000, env: { ...process.env, SS_FIXTURE_FACES: JSON.stringify(expected) },
-  });
+  const tools: Tool[] = mode === "catalog" ? Object.keys(TOOLS) as Tool[]
+    : mode === "text" ? [] : ["ss_web_search", "ss_memory_read", "codemode"];
+  const stdout = await runPortraitFixture(new URL("./fixtures/tool-faces.py", import.meta.url),
+    [process.execPath, cli!, mode], portraitSignatures(mode === "regular", tools), 55_000);
   assert.match(stdout, /Verified tool faces/);
 });

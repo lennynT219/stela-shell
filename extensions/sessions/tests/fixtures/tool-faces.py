@@ -5,10 +5,10 @@ import sys
 
 from activity_fixture import HERE, pi_args, workspace
 from draft_rows import draft_row_start
-from kitty_portrait import tiles
+from kitty_portrait import tiles, without_images
 from terminal_fixture import Terminal, has
 
-expected = json.loads(os.environ['SS_FIXTURE_FACES'])
+expected = json.load(sys.stdin)
 mode = sys.argv[3]
 regular, graphics, catalog = mode == 'regular', mode != 'text', mode == 'catalog'
 width, draft = 64, 'x' * 61
@@ -20,7 +20,7 @@ with workspace() as (root, profile):
     args = pi_args(*sys.argv[1:3], 'Faces')
     args[args.index('fullscreen')] = 'regular' if regular else 'fullscreen'
     args[args.index('ss-fixture/deterministic')] = 'ss-faces/faces'
-    names = [n for n in expected if n != 'calm']
+    names = list(expected['tools'])
     if catalog:
         env['SS_FIXTURE_FACE_CATALOG'] = '1'
     args += ['-e', 'builtin:codemode', '-e', str(HERE/'tool-face-provider.ts'), '--tools',
@@ -31,64 +31,79 @@ with workspace() as (root, profile):
     def events():
         return [json.loads(line) for line in ledger.read_text().splitlines()] if ledger.exists() else []
 
-    def see(face, value='', waits=(), settled=None):
-        hashes = expected[face][1:] if regular else expected[face][:1]
+    def see(face, value='', waits=(), settled=None, *, changes=1, ended=(), pending=()):
+        allowed = set(expected['tools'].get(face, expected.get(face, [])))
+        observed = set()
+
         def ready(ls, logical):
             if logical != value or not has(ls, 'Ctx '):
                 return False
             log = events()
             if not all({'wait': slot} in log for slot in waits) or (settled is not None and {'settled': settled} not in log):
                 return False
+            ended_ids = {event['end'] for event in log if 'end' in event}
+            if not set(ended) <= ended_ids or ended_ids.intersection(pending):
+                return False
             if value and draft_row_start(ls, ['x' * 54, 'x' * 7] if graphics else [draft]) is None:
                 return False
             marks = tiles(ls)
-            return [p.digest for p in marks] == hashes if graphics else not marks and has(ls, '[Panel]')
+            if not graphics:
+                return not marks and has(ls, '[Panel]')
+            signature = ':'.join(p.digest for p in marks)
+            if signature not in allowed:
+                return False
+            observed.add(signature)
+            return len(observed) >= changes
+
         lines = t.wait(ready, f'{mode} / {face} / {waits}')
-        marks = tiles(lines)
         if graphics:
+            marks = tiles(lines)
             assert [(p.x, p.cols, p.rows) for p in marks] == ([(width - 9, 8, 1)] * 4 if regular else [(width - 9, 8, 4)])
             if regular:
                 assert [p.y for p in marks] == list(range(marks[0].y, marks[0].y + 4))
-        return [p.image_id for p in marks]
+            foot = marks[-1].y + marks[-1].rows - 1
+            assert without_images(lines[foot]).strip().startswith('Ctx ')
+        return lines
 
     try:
-        base_ids = see('calm'); t.paste('Iconos'); t.key(b'\r')
+        see('sleep', changes=2); t.paste('Iconos'); t.key(b'\r')
         def step(): t.key(b'\x1bOR')  # F3 releases exactly one fixture gate, not the agent.
         if catalog:
             for name in names:
-                see(name, waits=(name,)); step()
-            assert see('calm', settled=False) == base_ids
+                see(name, waits=(name,), changes=2); step()
+            see('sleep', settled=False, changes=2)
             log = events()
             assert [e['name'] for e in log if 'start' in e] == names
             assert [e for e in log if 'end' in e] == [{'end': f'catalog-{i}', 'error': True} for i in range(1, 24)]
             assert (root/'sample.txt').read_text() == 'synthetic reference'
         else:
-            # Both independent executions are open; finishing the first (with an error) exposes the second.
-            see('ss_knowledge_list', waits=('root-A', 'root-B')); t.paste(draft)
-            see('ss_knowledge_list', draft, ('root-A', 'root-B'))
-        if graphics and not catalog:
-            if mode == 'fullscreen':
-                active = t.wait(lambda ls, value: value == draft and [p.digest for p in tiles(ls)] == expected['ss_knowledge_list'][:1], 'active button')
-                button, = tiles(active)
-                for phase in ('M', 'm'):
-                    t.key(f'\x1b[<0;{button.x + 4};{button.y + button.rows}{phase}'.encode())
-                t.wait(lambda ls, value: value == draft and has(ls, 'Panel · [Cerrar]'), 'exposed click on an active face')
-                t.key(b'\x1b'); see('ss_knowledge_list', draft)
-                assert not any('end' in event for event in events()), 'using the Panel must not cancel or complete a call'
-            step(); search_ids = see('ss_web_search', draft)
-            step(); script_ids = see('codemode', draft, ('outer-start',))
-            step(); see('ss_memory_read', draft, ('child-A', 'child-B'))
-            step(); assert see('ss_web_search', draft) == search_ids
-            step(); assert see('codemode', draft, ('outer-end',)) == script_ids
-            step(); assert see('calm', draft, settled=False) == base_ids
-            log = events()
-            assert {'end': 'first', 'error': True} in log
-            assert [e['name'] for e in log if e.get('parent') == 'script'] == ['ss_memory_read', 'ss_web_search']
-            # The held draft wasn't sent by any icon transition. Explicit Enter starts the abort case.
-            t.key(b'\r'); see('ss_memory_read', waits=('cancel',)); t.key(b'\x1b'); assert see('calm', settled=True) == base_ids
-        elif not graphics:
-            # The text control has no icon and reserves no additional draft columns, even during work.
-            t.key(b'\x1b'); see('calm', draft, settled=True)
+            # While both independent calls are held, the second card already owns the face.
+            see('ss_web_search', waits=('root-A', 'root-B'), pending=('first', 'second')); t.paste(draft)
+            active = see('ss_web_search', draft, ('root-A', 'root-B'), pending=('first', 'second'))
+            if graphics:
+                if mode == 'fullscreen':
+                    button, = tiles(active)
+                    for phase in ('M', 'm'):
+                        t.key(f'\x1b[<0;{button.x + 4};{button.y + button.rows}{phase}'.encode())
+                    t.wait(lambda ls, value: value == draft and has(ls, 'Panel · [Cerrar]'), 'exposed click on an active face')
+                    t.key(b'\x1b'); see('ss_web_search', draft, pending=('first', 'second'))
+                    assert not any('end' in event for event in events()), 'using the Panel must not cancel or complete a call'
+                step(); see('ss_web_search', draft, ended=('first',), pending=('second',))
+                step(); see('codemode', draft, ('outer-start',), ended=('second',), changes=2)
+                step(); see('codemode', draft, ('child-A', 'child-B'), pending=('script',), changes=2)
+                children = [e for e in events() if e.get('parent') == 'script']
+                assert [e['name'] for e in children] == ['ss_memory_read', 'ss_web_search']
+                read, search = (e['start'] for e in children)
+                step(); see('codemode', draft, ended=(read,), pending=(search, 'script'), changes=2)
+                step(); see('codemode', draft, ('outer-end',), ended=(read, search), pending=('script',), changes=2)
+                step(); see('calm', draft, settled=False, ended=('script',))
+                assert {'end': 'first', 'error': True} in events()
+                # The held draft wasn't sent by any icon transition. Explicit Enter starts the abort case.
+                t.key(b'\r'); see('ss_memory_read', waits=('cancel',), changes=2)
+                t.key(b'\x1b'); see('sleep', settled=True, changes=2)
+            else:
+                # The text control has no icon and reserves no additional draft columns, even during work.
+                t.key(b'\x1b'); see('calm', draft, settled=True)
     finally:
         t.close()
 print('Verified tool faces')
