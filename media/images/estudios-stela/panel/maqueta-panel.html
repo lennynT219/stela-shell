@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StelaShell · Maqueta del Panel (Actual vs A vs B)</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page-bg: #12161f;
+    --card-bg: #191f2c;
+    --card-border: #2c3648;
+    --ink: #eef2f8;
+    --ink-soft: #adb8c9;
+    --chip-blue: #4dcfff;
+    --chip-amber: #f2c14e;
+    --radius: 12px;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: clamp(1rem, 2.5vw, 2rem); background: var(--page-bg); color: var(--ink); }
+  main { max-width: 1280px; margin: 0 auto; }
+  h1, h2, h3, p { margin: 0; }
+  header.hero { margin-bottom: 1.25rem; }
+  .eyebrow { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--chip-blue); margin-bottom: .3rem; }
+  h1 { font-size: clamp(1.55rem, 3vw, 2.15rem); letter-spacing: -.03em; line-height: 1.15; margin-bottom: .45rem; }
+  .hero p { color: var(--ink-soft); max-width: 78ch; }
+  .hero code, .notes code, td code { font-family: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace; font-size: .88em; background: rgba(255,255,255,.07); padding: .08em .34em; border-radius: 4px; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem;
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+    padding: .75rem 1rem; margin: 1rem 0 1.4rem;
+  }
+  .seg { display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+  .seg-label { font-size: .8rem; color: var(--ink-soft); margin-right: .15rem; font-weight: 600; }
+  .controls button {
+    font: inherit; font-size: .84rem; color: var(--ink); background: #141925;
+    border: 1px solid var(--card-border); border-radius: 7px; padding: .3rem .65rem; cursor: pointer;
+  }
+  .controls button:hover { border-color: #6b7b96; }
+  .controls button[aria-pressed="true"] { border-color: var(--chip-blue); box-shadow: inset 0 0 0 1px var(--chip-blue); color: #fff; }
+  .controls label.chk { display: inline-flex; align-items: center; gap: .38rem; font-size: .85rem; color: var(--ink-soft); cursor: pointer; }
+  .controls input[type="checkbox"] { accent-color: var(--chip-blue); }
+  :focus-visible { outline: 2px solid var(--chip-blue); outline-offset: 2px; }
+
+  .legend {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: .75rem;
+    margin-bottom: 1.5rem;
+  }
+  .legend article {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+    padding: .8rem .95rem;
+  }
+  .legend article.rec { border-color: var(--chip-blue); }
+  .legend h2 { font-size: .98rem; margin-bottom: .25rem; display: flex; align-items: center; gap: .45rem; }
+  .badge { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: .12rem .42rem; border-radius: 999px; background: rgba(77,207,255,.16); color: var(--chip-blue); }
+  .legend p { font-size: .86rem; color: var(--ink-soft); }
+
+  section.matrix { margin: 1.5rem 0; }
+  section.matrix[hidden] { display: none; }
+  .matrix-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .7rem; }
+  .matrix-head h2 { font-size: 1.12rem; }
+  .matrix-meta { font-size: .82rem; color: var(--ink-soft); }
+
+  .trio {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: .9rem;
+  }
+  .panel-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+    padding: .85rem .95rem 1rem; display: flex; flex-direction: column; gap: .6rem;
+  }
+  .panel-card.rec { border-color: rgba(77,207,255,.65); }
+  .panel-card header { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+  .panel-card h3 { font-size: .94rem; }
+  .panel-card .cols-pill { font-size: .74rem; color: var(--ink-soft); font-family: ui-monospace, monospace; }
+
+  .term-wrap { overflow-x: auto; padding-bottom: .15rem; }
+  .term {
+    display: inline-block;
+    font-family: "Cascadia Mono", "Consolas", "SFMono-Regular", "Liberation Mono", ui-monospace, monospace;
+    font-size: 13.5px;
+    line-height: 1.48;
+    font-variant-ligatures: none;
+    white-space: pre;
+    padding: .65rem .75rem;
+    border-radius: 8px;
+    border: 1px solid var(--t-frame);
+    background: var(--t-bg);
+    color: var(--t-text);
+  }
+  .term.dark {
+    --t-bg: #1b1c22;
+    --t-frame: #313746;
+    --t-border: #4d5566;
+    --t-accent: #8abeb7;
+    --t-brand: #4dcfff;
+    --t-text: #e6e9f0;
+    --t-muted: #9aa5b8;
+    --t-warning: #f2c14e;
+    --t-git-up: #5dd2e0;
+    --t-add: #7fd18e;
+    --t-del: #f07c7c;
+    --t-ruler: #5c667a;
+    --t-ruler-bg: rgba(255,255,255,.04);
+  }
+  .term.light {
+    --t-bg: #ffffff;
+    --t-frame: #cbd3df;
+    --t-border: #b8c1cf;
+    --t-accent: #1a6573;
+    --t-brand: #006087;
+    --t-text: #1b2230;
+    --t-muted: #545e6e;
+    --t-warning: #945400;
+    --t-git-up: #00707c;
+    --t-add: #1a6e35;
+    --t-del: #b52a2a;
+    --t-ruler: #7c8799;
+    --t-ruler-bg: rgba(27,34,48,.04);
+  }
+  .term-row { display: block; width: var(--cols); overflow: hidden; }
+  .term-ruler {
+    display: block; width: var(--cols); color: var(--t-ruler); background: var(--t-ruler-bg);
+    font-size: inherit; line-height: 1.3; margin-bottom: .35rem; border-bottom: 1px dashed var(--t-frame);
+    letter-spacing: 0;
+  }
+  .term-ruler.hidden { display: none; }
+  .r-border { color: var(--t-border); }
+  .r-accent { color: var(--t-accent); }
+  .r-brand { color: var(--t-brand); }
+  .r-text { color: var(--t-text); }
+  .r-muted { color: var(--t-muted); }
+  .r-warning { color: var(--t-warning); }
+  .r-git-up { color: var(--t-git-up); }
+  .r-add { color: var(--t-add); }
+  .r-del { color: var(--t-del); }
+  .b { font-weight: 700; }
+
+  .card-foot { font-size: .79rem; color: var(--ink-soft); display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .75rem; }
+  .card-foot strong { color: var(--ink); font-weight: 600; }
+
+  .audit {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+    padding: 1rem 1.1rem; margin-top: 1.6rem;
+  }
+  .audit h2 { font-size: 1.08rem; margin-bottom: .65rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { text-align: left; padding: .48rem .6rem; border-bottom: 1px solid var(--card-border); vertical-align: top; }
+  th { color: var(--ink-soft); font-weight: 600; font-size: .79rem; text-transform: uppercase; letter-spacing: .04em; }
+  td.num { font-family: ui-monospace, monospace; white-space: nowrap; }
+  .warn-tag { color: var(--chip-amber); font-weight: 600; }
+  .ok-tag { color: #7fd18e; font-weight: 600; }
+
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: .85rem; margin-top: 1rem; }
+  .notes article { background: #141925; border: 1px solid var(--card-border); border-radius: 10px; padding: .85rem .95rem; }
+  .notes h3 { font-size: .92rem; margin-bottom: .35rem; color: var(--chip-blue); }
+  .notes p, .notes li { font-size: .85rem; color: var(--ink-soft); }
+  .notes ul { margin: .35rem 0 0; padding-left: 1.15rem; }
+  .notes li + li { margin-top: .28rem; }
+
+  footer { margin-top: 1.5rem; font-size: .8rem; color: var(--ink-soft); }
+  @media (max-width: 760px) {
+    .trio { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <span class="eyebrow">StelaShell · Estudio visual del Panel</span>
+    <h1>Maqueta comparativa: Actual vs Variante A vs Variante B</h1>
+    <p>Basada en <code>extensions/sessions/activity-view.ts</code>, <code>codex-quota.ts</code>, <code>capabilities.ts</code> y la tinta azul de Stela en <code>chat-colors.ts</code> (<code>#4DCFFF</code> en oscuro · <code>#006087</code> en claro). Mismos datos ficticios en todas las vistas, mismo orden (Git, preguntas, Subagentes, cuota de Codex y Capacidades) y sin añadir filas. La mascota, el chat, el pie y el encabezado general de Pi no se modifican.</p>
+  </header>
+
+  <div class="controls" role="region" aria-label="Controles de la maqueta">
+    <div class="seg" role="group" aria-label="Tema">
+      <span class="seg-label">Tema:</span>
+      <button type="button" data-theme="both" aria-pressed="true">Oscuro y claro</button>
+      <button type="button" data-theme="dark" aria-pressed="false">Oscuro</button>
+      <button type="button" data-theme="light" aria-pressed="false">Claro</button>
+    </div>
+    <div class="seg" role="group" aria-label="Formato">
+      <span class="seg-label">Vista:</span>
+      <button type="button" data-layout="both" aria-pressed="true">34 y 38 cols</button>
+      <button type="button" data-layout="34" aria-pressed="false">Lateral 34 cols</button>
+      <button type="button" data-layout="38" aria-pressed="false">Pantalla completa 38 cols</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="chk-cap">Desplegar Capacidades</label>
+    <label class="chk"><input type="checkbox" id="chk-focus">Foco de teclado (<code>›</code>)</label>
+    <label class="chk"><input type="checkbox" id="chk-ruler" checked>Regla de columnas</label>
+  </div>
+
+  <section class="legend" aria-label="Resumen de variantes">
+    <article>
+      <h2>Actual</h2>
+      <p>Render exacto de <code>activity-view.ts</code>: casi todas las filas (encabezado, Subagentes, tarea activa, tabla Codex y Capacidades) comparten el mismo rol <code>accent</code>. Solo destacan el aviso en <code>warning</code> y los contadores de Git.</p>
+    </article>
+    <article>
+      <h2>Variante A · Acento azul corto</h2>
+      <p>Añade una marca vertical corta <code>▌ </code> (+2 cols) en azul Stela junto a «Panel» en la misma fila 0. Todo lo demás queda idéntico al diseño actual para aislar el efecto de la señal de marca.</p>
+    </article>
+    <article class="rec">
+      <h2>Variante B · Acento + jerarquía discreta <span class="badge">Recomendada</span></h2>
+      <p>Conserva exactamente las mismas filas y el mismo acento <code>▌ </code>, pero separa encabezados de sección (<code>muted</code>), título «Panel» y contenido activo (<code>text</code>), control «Cerrar» (<code>muted</code> ≥ 4,5:1) y aviso urgente (<code>[Ver pregunta]</code> en <code>warning</code> negrita).</p>
+    </article>
+  </section>
+
+  <div id="matrices"></div>
+
+  <section class="audit" aria-label="Auditoría de columnas y contraste">
+    <h2>Auditoría exacta de columnas y contraste (WCAG AA ≥ 4,5:1)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sección / fila</th>
+            <th>Lateral 34 cols (32 útiles)</th>
+            <th>Pantalla completa 38 cols</th>
+            <th>Estado en vista estrecha</th>
+          </tr>
+        </thead>
+        <tbody id="audit-rows"></tbody>
+      </table>
+    </div>
+    <div class="table-wrap" style="margin-top:.85rem">
+      <table>
+        <thead>
+          <tr>
+            <th>Token visual</th>
+            <th>Oscuro sobre <code>#1B1C22</code></th>
+            <th>Claro sobre <code>#FFFFFF</code></th>
+            <th>Uso en Variante B</th>
+          </tr>
+        </thead>
+        <tbody id="contrast-rows"></tbody>
+      </table>
+    </div>
+
+    <div class="notes">
+      <article>
+        <h3>Veredicto: por qué recomendar Variante B</h3>
+        <ul>
+          <li><strong>Cero filas añadidas y cero ruido:</strong> rompe el bloque uniforme de <code>accent</code> en <code>activity-view.ts</code> usando solo contraste tonal y negrita puntual.</li>
+          <li><strong>Sin competencia con los avisos:</strong> el trazo azul <code>▌</code> mide 1 celda en la fila 0; la pregunta pendiente ocupa una fila completa en ámbar <code>warning</code> con <code>[Ver pregunta]</code> en negrita.</li>
+          <li><strong>Tarea activa legible al instante:</strong> al pasar <code>Subagentes · 3 lanzados</code> y <code>Codex  Usado  Reinicio</code> a <code>muted</code>, el nombre de la tarea y los porcentajes (<code>34%</code>, <code>62%</code>) resaltan sin separadores horizontales.</li>
+        </ul>
+      </article>
+      <article>
+        <h3>Alertas de legibilidad y espacio en vista estrecha</h3>
+        <ul>
+          <li><strong>Control «Cerrar» (lateral 34 cols):</strong> <code>▌ Panel · [Cerrar · Alt+A]</code> usa 28/34 cols (6 libres). Cabe íntegro, pero en Variante B <strong>no debe bajarse a <code>dim</code></strong> (bajaría de 4,5:1); mantenerlo en <code>muted</code> (≥ 6,5:1) preserva legibilidad.</li>
+          <li><strong>Nombre en pregunta pendiente (lateral 34 cols):</strong> <code>[Ver pregunta] · </code> consume 17/32 cols útiles y deja 15 cols al nombre de sesión (<code>Diseño de inte…</code>). En 38 cols cabe completo (35/38). El acento azul no afecta esta fila.</li>
+          <li><strong>Rama Git y tarea activa (lateral 34 cols):</strong> la rama se trunca a 16 cols y la tarea a 30 cols (28 con foco <code>› </code>), igual que hoy; en 38 cols ambas caben íntegras.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <footer>Maqueta estática local en <code>media/images/estudios-stela/panel/maqueta-panel.html</code>. No modifica código de producción ni ejecuta comandos de Pi o Git.</footer>
+</main>
+
+<script>
+const SAMPLE = {
+  git: { branch: 'feat/panel-identidad', ahead: '2', behind: '1', added: '48', removed: '12' },
+  question: { name: 'Diseño de interfaz', canOpen: true },
+  launched: 3,
+  task: { state: 'running', sign: '⠋', label: 'Revisar pruebas de accesibilidad' },
+  quota: [
+    ['5 h', '34%', '18:30'],
+    ['7 d', '62%', '05/12 10:00'],
+  ],
+  capabilities: [
+    ['Web', true],
+    ['Imágenes', true],
+    ['Memoria', true],
+    ['Conocimiento', true],
+    ['Codemode', true],
+  ],
+};
+
+const PALETTES = {
+  dark: {
+    bg: '#1B1C22',
+    tokens: [
+      ['brand', '#4DCFFF', 'Acento corto ▌ junto a «Panel», spinner ⠋ y marcador de foco ›'],
+      ['text', '#E6E9F0', 'Título «Panel» (negrita), rama Git, nombre de tarea y % usados'],
+      ['warning', '#F2C14E', 'Aviso de pregunta pendiente ([Ver pregunta] negrita) y ↓1 en Git'],
+      ['muted', '#9AA5B8', 'Cabeceras de sección (Subagentes, Codex, Capacidades) y [Cerrar]'],
+      ['accent', '#8ABEB7', 'Tinta base actual de activity-view.ts (referencia en Actual y A)'],
+      ['gitUp', '#5DD2E0', 'Commits por delante ↑2 (activity-view.ts:79)'],
+      ['diffAdd', '#7FD18E', 'Líneas añadidas +48 (toolDiffAdded)'],
+      ['diffDel', '#F07C7C', 'Líneas eliminadas −12 (toolDiffRemoved)'],
+    ],
+  },
+  light: {
+    bg: '#FFFFFF',
+    tokens: [
+      ['brand', '#006087', 'Acento corto ▌ junto a «Panel», spinner ⠋ y marcador de foco ›'],
+      ['text', '#1B2230', 'Título «Panel» (negrita), rama Git, nombre de tarea y % usados'],
+      ['warning', '#945400', 'Aviso de pregunta pendiente ([Ver pregunta] negrita) y ↓1 en Git'],
+      ['muted', '#545E6E', 'Cabeceras de sección (Subagentes, Codex, Capacidades) y [Cerrar]'],
+      ['accent', '#1A6573', 'Tinta base actual de activity-view.ts (referencia en Actual y A)'],
+      ['gitUp', '#00707C', 'Commits por delante ↑2 (activity-view.ts:79)'],
+      ['diffAdd', '#1A6E35', 'Líneas añadidas +48 (toolDiffAdded)'],
+      ['diffDel', '#B52A2A', 'Líneas eliminadas −12 (toolDiffRemoved)'],
+    ],
+  },
+};
+
+function chars(s) { return Array.from(s); }
+function truncate(s, max) {
+  const arr = chars(s);
+  if (arr.length <= max) return s;
+  if (max <= 1) return arr.slice(0, Math.max(0, max)).join('');
+  return arr.slice(0, max - 1).join('') + '…';
+}
+
+function truncateSpans(spans, max) {
+  const out = [];
+  let left = max;
+  for (let i = 0; i < spans.length && left > 0; i++) {
+    const sp = spans[i];
+    const arr = chars(sp.text);
+    const remainingAfter = spans.slice(i + 1).reduce((n, x) => n + chars(x.text).length, 0);
+    if (arr.length <= left) {
+      out.push(sp);
+      left -= arr.length;
+    } else if (left === 1 && remainingAfter >= 0) {
+      out.push({ ...sp, text: '…' });
+      left = 0;
+    } else {
+      out.push({ ...sp, text: arr.slice(0, left - 1).join('') + '…' });
+      left = 0;
+    }
+  }
+  return out;
+}
+
+function buildRows(variant, totalWidth, opts) {
+  const rail = totalWidth === 34;
+  const sheetMode = !rail;
+  const inner = rail ? totalWidth - 2 : totalWidth;
+  const prefix = rail ? [{ text: '│ ', cls: 'r-border' }] : [];
+  const capOpen = opts.capOpen;
+  const focus = opts.focus;
+
+  const closeText = sheetMode ? '[Cerrar]' : '[Cerrar · Alt+A]';
+  let titleSpans;
+  if (variant === 'actual') {
+    titleSpans = [{ text: `Panel · ${closeText}`, cls: 'r-accent' }];
+  } else if (variant === 'A') {
+    titleSpans = [
+      { text: '▌', cls: 'r-brand' },
+      { text: ` Panel · ${closeText}`, cls: 'r-accent' },
+    ];
+  } else {
+    titleSpans = [
+      { text: '▌', cls: 'r-brand' },
+      { text: ' ', cls: 'r-text' },
+      { text: 'Panel', cls: 'r-text b' },
+      { text: ` · ${closeText}`, cls: 'r-muted' },
+    ];
+  }
+
+  // Git row (exact calculation from activity-view.ts:76-80)
+  const g = SAMPLE.git;
+  const up = `↑${g.ahead}`, down = `↓${g.behind}`, add = `+${g.added}`, del = `−${g.removed}`;
+  const gitRoom = Math.max(1, inner - (chars(up).length + chars(down).length + chars(add).length + chars(del).length + 6));
+  const branch = truncate(g.branch, gitRoom);
+  const branchCls = variant === 'B' ? 'r-text' : 'r-accent';
+  const gitSpans = [
+    { text: branch, cls: branchCls },
+    { text: '  ', cls: 'r-text' },
+    { text: up, cls: 'r-git-up' },
+    { text: ' ', cls: 'r-text' },
+    { text: down, cls: 'r-warning' },
+    { text: '  ', cls: 'r-text' },
+    { text: add, cls: 'r-add' },
+    { text: ' ', cls: 'r-text' },
+    { text: del, cls: 'r-del' },
+  ];
+
+  // Question row (activity-view.ts:83)
+  const qAct = SAMPLE.question.canOpen ? '[Ver pregunta]' : 'Ver en origen';
+  const questionSpans = variant === 'B'
+    ? [
+        { text: qAct, cls: 'r-warning b' },
+        { text: ` · ${SAMPLE.question.name}`, cls: 'r-warning' },
+      ]
+    : [{ text: `${qAct} · ${SAMPLE.question.name}`, cls: 'r-warning' }];
+
+  // Subagents header + active task (activity-view.ts:90-94)
+  const subHeaderSpans = variant === 'B'
+    ? [{ text: `Subagentes · ${SAMPLE.launched} lanzados`, cls: 'r-muted' }]
+    : [{ text: `Subagentes · ${SAMPLE.launched} lanzados`, cls: 'r-accent' }];
+
+  const focusPrefix = focus ? '› ' : '';
+  const taskSpans = variant === 'B'
+    ? [
+        ...(focus ? [{ text: '› ', cls: 'r-brand b' }] : []),
+        { text: SAMPLE.task.sign, cls: 'r-brand' },
+        { text: ` ${SAMPLE.task.label}`, cls: 'r-text' },
+      ]
+    : [{ text: `${focusPrefix}${SAMPLE.task.sign} ${SAMPLE.task.label}`, cls: 'r-accent' }];
+
+  // Codex quota table (codex-quota.ts:62-63)
+  const col = Math.max(5, ...SAMPLE.quota.map(r => chars(r[0]).length));
+  const codexHeadSpans = [{ text: `${'Codex'.padEnd(col)}  Usado  Reinicio`, cls: variant === 'B' ? 'r-muted' : 'r-accent' }];
+  const codexRows = SAMPLE.quota.map(([period, used, reset]) => {
+    if (variant !== 'B') {
+      return [{ text: `${period.padEnd(col)}  ${used.padStart(5)}  ${reset}`, cls: 'r-accent' }];
+    }
+    return [
+      { text: period.padEnd(col) + '  ', cls: 'r-muted' },
+      { text: used.padStart(5), cls: 'r-text' },
+      { text: '  ' + reset, cls: 'r-muted' },
+    ];
+  });
+
+  // Capabilities (activity-view.ts:107-108 & capabilities.ts:12)
+  const capGlyph = capOpen ? '▾' : '▸';
+  const capHeadSpans = [{ text: `${capGlyph} Capacidades`, cls: variant === 'B' ? 'r-muted' : 'r-accent' }];
+  const capItemRows = capOpen
+    ? SAMPLE.capabilities.map(([label, ok]) => (
+        variant === 'B'
+          ? [
+              { text: '  ', cls: 'r-muted' },
+              { text: ok ? '✓ ' : '  ', cls: 'r-text' },
+              { text: label, cls: 'r-muted' },
+            ]
+          : [{ text: `  ${ok ? '✓ ' : '  '}${label}`, cls: 'r-muted' }]
+      ))
+    : [];
+
+  const allInner = [
+    titleSpans,
+    gitSpans,
+    questionSpans,
+    subHeaderSpans,
+    taskSpans,
+    codexHeadSpans,
+    ...codexRows,
+    capHeadSpans,
+    ...capItemRows,
+  ];
+
+  return allInner.map(innerSpans => {
+    const clipped = truncateSpans(innerSpans, inner);
+    return [...prefix, ...clipped];
+  });
+}
+
+function rulerText(width) {
+  const buf = Array(width).fill('·');
+  const mark = (col, txt) => {
+    const start = col - txt.length;
+    for (let i = 0; i < txt.length; i++) if (start + i >= 0 && start + i < width) buf[start + i] = txt[i];
+  };
+  mark(1, '1');
+  for (let c = 5; c <= width - 2; c += 5) mark(c, String(c));
+  mark(width, String(width));
+  return buf.join('');
+}
+
+function spanTextLen(spans) {
+  return spans.reduce((n, sp) => n + chars(sp.text).length, 0);
+}
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function luminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map(n => {
+    const x = n / 255;
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrastRatio(a, b) {
+  const l1 = luminance(a), l2 = luminance(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+let themeFilter = 'both';
+let layoutFilter = 'both';
+
+function renderMatrices() {
+  const capOpen = document.getElementById('chk-cap').checked;
+  const focus = document.getElementById('chk-focus').checked;
+  const showRuler = document.getElementById('chk-ruler').checked;
+  const container = document.getElementById('matrices');
+  container.replaceChildren();
+
+  const configs = [
+    { theme: 'dark', themeLabel: 'Tema oscuro', width: 34, layoutLabel: 'Lateral · 34 columnas (32 útiles + borde «│ »)' },
+    { theme: 'dark', themeLabel: 'Tema oscuro', width: 38, layoutLabel: 'Pantalla completa · 38 columnas (sin borde lateral)' },
+    { theme: 'light', themeLabel: 'Tema claro', width: 34, layoutLabel: 'Lateral · 34 columnas (32 útiles + borde «│ »)' },
+    { theme: 'light', themeLabel: 'Tema claro', width: 38, layoutLabel: 'Pantalla completa · 38 columnas (sin borde lateral)' },
+  ];
+
+  const variants = [
+    { id: 'actual', title: 'Actual', rec: false, note: 'Sin acento · accent uniforme' },
+    { id: 'A', title: 'Variante A', rec: false, note: 'Acento ▌ azul Stela (+2 cols)' },
+    { id: 'B', title: 'Variante B · Recomendada', rec: true, note: 'Acento ▌ + jerarquía tonal' },
+  ];
+
+  for (const cfg of configs) {
+    const sec = document.createElement('section');
+    sec.className = 'matrix';
+    sec.dataset.theme = cfg.theme;
+    sec.dataset.layout = String(cfg.width);
+    const hideTheme = themeFilter !== 'both' && themeFilter !== cfg.theme;
+    const hideLayout = layoutFilter !== 'both' && layoutFilter !== String(cfg.width);
+    sec.hidden = hideTheme || hideLayout;
+
+    const head = document.createElement('div');
+    head.className = 'matrix-head';
+    const h2 = document.createElement('h2');
+    h2.textContent = `${cfg.themeLabel} · ${cfg.layoutLabel}`;
+    const meta = document.createElement('span');
+    meta.className = 'matrix-meta';
+    meta.textContent = `${capOpen ? 14 : 9} filas · 0 filas añadidas`;
+    head.append(h2, meta);
+    sec.append(head);
+
+    const trio = document.createElement('div');
+    trio.className = 'trio';
+
+    for (const v of variants) {
+      const card = document.createElement('article');
+      card.className = 'panel-card' + (v.rec ? ' rec' : '');
+      const ch = document.createElement('header');
+      const h3 = document.createElement('h3');
+      h3.textContent = v.title;
+      const rows = buildRows(v.id, cfg.width, { capOpen, focus });
+      const titleUsed = spanTextLen(rows[0]);
+      const pill = document.createElement('span');
+      pill.className = 'cols-pill';
+      pill.textContent = `Fila 0: ${titleUsed}/${cfg.width} cols`;
+      ch.append(h3, pill);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'term-wrap';
+      const term = document.createElement('div');
+      term.className = `term ${cfg.theme}`;
+      term.style.setProperty('--cols', `${cfg.width}ch`);
+      term.setAttribute('role', 'region');
+      term.setAttribute('aria-label', `${v.title}, ${cfg.themeLabel}, ${cfg.width} columnas`);
+
+      const ruler = document.createElement('span');
+      ruler.className = 'term-ruler' + (showRuler ? '' : ' hidden');
+      ruler.setAttribute('aria-hidden', 'true');
+      ruler.textContent = rulerText(cfg.width);
+      term.append(ruler);
+
+      for (const rowSpans of rows) {
+        const line = document.createElement('span');
+        line.className = 'term-row';
+        for (const sp of rowSpans) {
+          const el = document.createElement('span');
+          el.className = sp.cls;
+          el.textContent = sp.text;
+          line.append(el);
+        }
+        term.append(line);
+      }
+      wrap.append(term);
+
+      const foot = document.createElement('div');
+      foot.className = 'card-foot';
+      const freeTitle = cfg.width - titleUsed;
+      foot.innerHTML = `<span>${v.note}</span><span>Margen tras <strong>Cerrar</strong>: <strong>${freeTitle} cols</strong></span>`;
+
+      card.append(ch, wrap, foot);
+      trio.append(card);
+    }
+
+    sec.append(trio);
+    container.append(sec);
+  }
+
+  renderAudit(capOpen, focus);
+}
+
+function renderAudit(capOpen, focus) {
+  const rows34Actual = buildRows('actual', 34, { capOpen, focus });
+  const rows34B = buildRows('B', 34, { capOpen, focus });
+  const rows38Actual = buildRows('actual', 38, { capOpen, focus });
+  const rows38B = buildRows('B', 38, { capOpen, focus });
+  const plain = r => r.map(s => s.text).join('');
+
+  const items = [
+    {
+      label: '0 · Encabezado y «Cerrar»',
+      c34: `Actual ${spanTextLen(rows34Actual[0])}/34 · A/B ${spanTextLen(rows34B[0])}/34`,
+      c38: `Actual ${spanTextLen(rows38Actual[0])}/38 · A/B ${spanTextLen(rows38B[0])}/38`,
+      status: '<span class="ok-tag">Sin recorte</span> (6 cols libres en lateral 34; 20 en 38). En B, mantener <code>[Cerrar]</code> en <code>muted</code> (≥ 6,5:1), nunca en <code>dim</code>.',
+    },
+    {
+      label: '1 · Git',
+      c34: `${spanTextLen(rows34B[1])}/34 (<code>${plain(rows34B[1]).slice(2)}</code>)`,
+      c38: `${spanTextLen(rows38B[1])}/38 (rama completa)`,
+      status: '<span class="warn-tag">Rama truncada en 34 cols</span> (16/20 chars); comportamiento idéntico al actual, sin impacto del acento.',
+    },
+    {
+      label: '2 · Pregunta pendiente',
+      c34: `${spanTextLen(rows34B[2])}/34 (<code>${plain(rows34B[2]).slice(2)}</code>)`,
+      c38: `${spanTextLen(rows38B[2])}/38 (nombre completo)`,
+      status: '<span class="warn-tag">Nombre > 15 chars se trunca en 34 cols</span> porque <code>[Ver pregunta] · </code> usa 17/32 cols. El aviso permanece íntegro y prioritario.',
+    },
+    {
+      label: '3 · Subagentes (cabecera)',
+      c34: `${spanTextLen(rows34B[3])}/34`,
+      c38: `${spanTextLen(rows38B[3])}/38`,
+      status: '<span class="ok-tag">Sin recorte</span> en ambas vistas.',
+    },
+    {
+      label: '4 · Tarea activa',
+      c34: `${spanTextLen(rows34B[4])}/34 (${focus ? '28' : '30'} chars útiles de nombre)`,
+      c38: `${spanTextLen(rows38B[4])}/38 (nombre completo)`,
+      status: `<span class="warn-tag">Nombre > ${focus ? '28' : '30'} chars se trunca en 34 cols</span>; idéntico al actual. En B gana separación clara frente a la cabecera.`,
+    },
+    {
+      label: '5–7 · Cuota de Codex',
+      c34: `Máx. ${Math.max(spanTextLen(rows34B[5]), spanTextLen(rows34B[6]), spanTextLen(rows34B[7]))}/34`,
+      c38: `Máx. ${Math.max(spanTextLen(rows38B[5]), spanTextLen(rows38B[6]), spanTextLen(rows38B[7]))}/38`,
+      status: '<span class="ok-tag">Sin recorte</span> (7 cols libres en 34; 13 en 38). En B los porcentajes se leen al primer vistazo.',
+    },
+    {
+      label: '8 · Capacidades',
+      c34: `${spanTextLen(rows34B[8])}/34${capOpen ? ' (ítems máx. 18/34)' : ' (plegada)'}`,
+      c38: `${spanTextLen(rows38B[8])}/38${capOpen ? ' (ítems máx. 16/38)' : ' (plegada)'}`,
+      status: '<span class="ok-tag">Sin recorte</span> plegada o desplegada en ambas vistas.',
+    },
+  ];
+
+  const tbody = document.getElementById('audit-rows');
+  tbody.replaceChildren();
+  for (const it of items) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><strong>${it.label}</strong></td><td class="num">${it.c34}</td><td class="num">${it.c38}</td><td>${it.status}</td>`;
+    tbody.append(tr);
+  }
+
+  const ctbody = document.getElementById('contrast-rows');
+  ctbody.replaceChildren();
+  for (let i = 0; i < PALETTES.dark.tokens.length; i++) {
+    const [name, darkHex, usage] = PALETTES.dark.tokens[i];
+    const [, lightHex] = PALETTES.light.tokens[i];
+    const dRatio = contrastRatio(darkHex, PALETTES.dark.bg).toFixed(2);
+    const lRatio = contrastRatio(lightHex, PALETTES.light.bg).toFixed(2);
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td><code>${name}</code></td>` +
+      `<td class="num"><span style="display:inline-block;width:.78em;height:.78em;border-radius:2px;background:${darkHex};vertical-align:-.1em;margin-right:.35em;border:1px solid rgba(255,255,255,.25)"></span><code>${darkHex}</code> · <strong>${dRatio}:1</strong></td>` +
+      `<td class="num"><span style="display:inline-block;width:.78em;height:.78em;border-radius:2px;background:${lightHex};vertical-align:-.1em;margin-right:.35em;border:1px solid rgba(255,255,255,.25)"></span><code>${lightHex}</code> · <strong>${lRatio}:1</strong></td>` +
+      `<td>${usage}</td>`;
+    ctbody.append(tr);
+  }
+}
+
+for (const btn of document.querySelectorAll('[data-theme]')) {
+  btn.addEventListener('click', () => {
+    themeFilter = btn.dataset.theme;
+    for (const b of document.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed', String(b === btn));
+    renderMatrices();
+  });
+}
+for (const btn of document.querySelectorAll('[data-layout]')) {
+  btn.addEventListener('click', () => {
+    layoutFilter = btn.dataset.layout;
+    for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', String(b === btn));
+    renderMatrices();
+  });
+}
+for (const id of ['chk-cap', 'chk-focus', 'chk-ruler']) {
+  document.getElementById(id).addEventListener('change', renderMatrices);
+}
+renderMatrices();
+</script>
+</body>
+</html>

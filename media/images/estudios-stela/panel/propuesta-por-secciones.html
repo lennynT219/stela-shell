@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StelaShell · Propuesta de Panel por secciones</title>
+<style>
+:root{color-scheme:light;--page:#f2f4f7;--sheet:white;--ink:#202a39;--sub:#526075;--line:#c9d2dd;--brand:#006087;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box} [hidden]{display:none!important} body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,sans-serif} main{max-width:68rem;margin:auto;padding:clamp(1rem,3vw,2.2rem)}
+.intro{max-width:51rem}.kicker,.eyebrow{margin:0;color:var(--brand);font:650 .77rem/1.5 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase}h1{margin:.15em 0;font-size:clamp(1.75rem,4vw,2.55rem);line-height:1.1;letter-spacing:-.035em}p{margin:.4rem 0;color:var(--sub)}
+.controls{display:flex;gap:.75rem 1.15rem;align-items:center;flex-wrap:wrap;margin:1.25rem 0}.themes{display:flex;padding:3px;background:var(--sheet);border:1px solid var(--line);border-radius:8px}.themes button,.reopen{padding:.32rem .75rem;border:0;border-radius:5px;background:transparent;color:var(--sub);font:inherit;font-size:.9rem;cursor:pointer}.themes button[aria-pressed="true"]{background:#223347;color:white}.controls label{display:flex;gap:.4rem;align-items:center;color:var(--sub);font-size:.9rem;cursor:pointer}.controls input{accent-color:var(--brand)}.controls select{max-width:100%;border:1px solid var(--line);border-radius:5px;padding:.28rem .4rem;background:var(--sheet);color:var(--ink);font:inherit}:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.gallery{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start}.specimen{max-width:100%;min-width:0;padding:1rem;background:var(--sheet);border:1px solid var(--line);border-radius:12px}.specimen h2{margin:.15rem 0 .9rem;font:650 1.04rem/1.3 system-ui,sans-serif}.specimen p{font-size:.875rem}.glass{padding:.8rem;background:var(--bg);border-radius:6px}
+/* Everything inside .term is measured in terminal cells. The specimen frame and controls above are not part of Pi. */
+.surface{--bg:#1b1c22;--fg:#e3e8ee;--meta:#a8b6c6;--first:#299df0;--mid:#4dcfff;--last:#8ceaff;--warn:#f2cc7f;--add:#91d8ad;--del:#ffadba;--focus:#8ceaff;--git-branch:#cbb1f4;--git-down:#fec90a;--git-pending:#efaad7;--git-new:#9eafff;--lh:1.34em;color-scheme:dark}
+body[data-theme="light"] .surface{--bg:#fff;--fg:#202833;--meta:#515e70;--first:#00558e;--mid:#006087;--last:#17688b;--warn:#794800;--add:#275e3d;--del:#963c4f;--focus:#00558e;--git-branch:#674090;--git-down:#755600;--git-pending:#903860;--git-new:#46599d;color-scheme:light}
+body[data-theme="plain"] .surface{--bg:#fff;--fg:#161616;--meta:var(--fg);--first:transparent;--mid:var(--fg);--last:transparent;--warn:var(--fg);--add:var(--fg);--del:var(--fg);--focus:var(--fg);--git-branch:var(--fg);--git-down:var(--fg);--git-pending:var(--fg);--git-new:var(--fg);color-scheme:light}
+.term,.closed{width:calc(var(--cols)*1ch);font:16px/var(--lh) var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;color:var(--fg)}.unit{position:relative;margin:0;padding:0 0 0 2ch;min-width:0}.unit+.unit{margin-top:var(--lh)}
+.edge{position:absolute;inset:0 auto 0 0;width:1ch;display:flex;flex-direction:column;pointer-events:none;user-select:none}.edge i{display:block;flex:1 1 0}body[data-theme="plain"] .edge{visibility:hidden}
+.term h3,.term h4{font:inherit;font-weight:700;margin:0}.session{display:flex;align-items:baseline;justify-content:space-between;gap:1ch}.session h3,.clip{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}.session h3{flex:1}
+.close,.fold,.show-result{appearance:none;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;line-height:inherit;text-align:left;cursor:pointer;padding:0}.close{flex:0 0 3ch;height:var(--lh);text-align:center;color:var(--meta)}.close:hover,.fold:hover,.show-result:hover{text-decoration:underline}.close:focus-visible,.fold:focus-visible,.show-result:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}.show-result{color:var(--mid);white-space:nowrap}.fold{font-weight:700}.fold .mark{display:inline-block;width:2ch}
+.term h4{color:var(--section,#ccd7e4)}body[data-theme="light"] .term h4{--section:#364557}body[data-theme="plain"] .term h4{--section:var(--fg)}.ask{appearance:none;border:0;padding:0;background:transparent;font:inherit;line-height:inherit;cursor:pointer}.ask:hover{text-decoration:underline}.ask:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}.specimen .local-note{max-width:32ch}.local-note:empty{display:none}.meta{color:var(--meta);font-weight:400}.notice{color:var(--warn);font-weight:700}.question,.agent,.closure,.delivery-head{display:flex;align-items:baseline;gap:1ch}.delivery-head{justify-content:space-between;flex-wrap:wrap;row-gap:0}.closure .end,.action,.state{flex:none}.closure .end{color:var(--meta)}.closure .failed{color:var(--del)}
+.git,.brain-head{display:flex;gap:1ch;align-items:baseline;min-width:0;white-space:nowrap}
+.git .branch{color:var(--git-branch)}.git .up{color:var(--mid)}.git .down{color:var(--git-down)}.to-commit{color:var(--git-pending)}.untracked{color:var(--git-new)}
+.git>*:not(.branch),.brain-head>*:not(.project-name){flex:none}.git-flag{display:inline-flex;gap:1ch;align-items:center}.glyph{display:block;width:2ch;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.glyph-library{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.sep{display:inline-block;flex:none;width:1ch;text-align:center;color:var(--meta);font-weight:400}.tasks h4{white-space:nowrap}.brain-memory{align-self:center;color:var(--mid)}.brain-memory[data-state="unseen"]{color:var(--meta)}.brain-memory[data-state="savedOnly"],.brain-memory[data-state="uncertain"]{color:var(--warn)}.term table{border-collapse:collapse;font:inherit}.term th,.term td{font:inherit;text-align:left;padding:0;white-space:nowrap}.term th{color:var(--meta)}.term th:nth-child(2),.term td:nth-child(2){text-align:right;padding:0 2ch}.term td:last-child{color:var(--meta)}.cap-list{list-style:none;margin:0;padding:0;color:var(--meta)}.cap-list span{display:inline-block;width:2ch;color:var(--fg)}
+.closed{padding-block:1rem}.closed p{font:inherit;color:var(--meta)}.reopen{font:inherit;color:var(--fg);padding:0;text-decoration:underline}.guidance{margin-top:1.2rem;max-width:57rem;border-top:1px solid var(--line);padding-top:.65rem}.guidance p{font-size:.9rem}.guidance strong{color:var(--ink)}.key-guide{font-size:.9rem;color:var(--sub)}.key-guide summary{cursor:pointer;color:var(--brand);width:fit-content}.key-guide ul{list-style:none;margin:.4rem 0;padding:0}.key-guide li{display:flex;align-items:center;gap:.65rem;margin:.1rem 0}.key-guide .glyph{width:1.15rem;height:1rem}
+.result-dialog{width:min(32rem,calc(100% - 2rem));max-height:85vh;border:1px solid var(--meta);border-radius:8px;padding:1.25rem;background:var(--bg);color:var(--fg)}.result-dialog::backdrop{background:#10172599}.result-dialog .eyebrow{color:var(--mid)}.result-dialog h2{font-size:1.3rem;margin:.4rem 0}.result-dialog :is(p,dd){color:var(--meta)}.result-dialog dl{margin:1rem 0}.result-dialog dt{font-weight:bold}.result-dialog dd{margin:0 0 .5rem}.result-dialog button{padding:.35rem .7rem;border:1px solid currentColor;border-radius:4px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}
+@media(max-width:450px){main{padding:.6rem}.specimen{padding:.6rem}.glass{padding:.4rem}.term,.closed{font-size:clamp(10px,3.45vw,15px)}}
+@media(forced-colors:active){.edge{visibility:hidden}.close:focus-visible,.fold:focus-visible{outline:1px solid Highlight}}
+</style>
+</head>
+<body data-theme="dark">
+<svg class="glyph-library" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="g-disk" viewBox="0 0 16 16"><path d="M2 2h9l3 3v9H2z M5 2v4h5V2 M5 14V9h6v5"/></symbol>
+  <symbol id="g-new-file" viewBox="0 0 16 16"><path d="M3 1.5h6l4 4v9H3z M9 1.5v4h4 M5.5 10h5 M8 7.5v5"/></symbol>
+  <symbol id="g-unknown" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.4"/><path d="M6 6a2.1 2.1 0 0 1 4.1.3c0 1.5-2.1 1.7-2.1 3.2 M8 11.6v.2"/></symbol>
+  <symbol id="g-book" viewBox="0 0 16 16"><path d="M8 4C6.3 2.6 3.8 2.4 1.4 2.8v9.3c2.4-.4 4.9-.1 6.6 1.2 1.7-1.3 4.2-1.6 6.6-1.2V2.8C12.2 2.4 9.7 2.6 8 4z M8 4v9.3"/></symbol>
+  <symbol id="g-verified" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.4"/><path d="m4.6 8.2 2.3 2.3 4.6-5"/></symbol>
+  <symbol id="g-uncertain" viewBox="0 0 16 16"><path d="M8 1.7 15 14H1z M8 6v3.6 M8 12v.1"/></symbol>
+</defs></svg>
+<main>
+<header class="intro"><p class="kicker">StelaShell / Ficha 01 · Estudio visual</p><h1>El Panel por secciones</h1><p>Lateral de 38 columnas. Dos escenas de ejemplo del mismo chat: durante el trabajo y al volver. Se muestran datos ficticios, sin consultar Git ni Brain.</p></header>
+<div class="controls" aria-label="Controles de la maqueta">
+  <div class="themes" role="group" aria-label="Apariencia de las muestras"><button type="button" data-pick="dark" aria-pressed="true">Oscuro</button><button type="button" data-pick="light" aria-pressed="false">Claro</button><button type="button" data-pick="plain" aria-pressed="false">Sin color</button></div>
+  <label>Git de ejemplo <select id="git-case"><option value="sample">Según la escena</option><option value="untracked">Archivos nuevos</option><option value="tracked">Archivos modificados</option><option value="both">Ambos avisos</option><option value="clean">Sin pendientes</option></select></label>
+  <label>Brain de ejemplo <select id="brain-case"><option value="sample">Según la escena</option><option value="unseen">Sin comprobar</option><option value="noProject">Sin proyecto vinculado</option><option value="read">Memoria leída</option><option value="verified">Guardada y releída</option><option value="savedOnly">Relectura sin confirmar</option><option value="uncertain">Guardado sin confirmar</option></select></label>
+  <label><input type="checkbox" id="questions" checked> Con pregunta</label><label><input type="checkbox" id="long"> Nombres largos</label><label><input type="checkbox" id="fresh"> Chat recién abierto</label>
+</div>
+<div class="gallery" id="gallery"></div>
+<noscript>Activa JavaScript para ver y probar las dos muestras locales. No se necesitan red, servicios ni una sesión de Pi.</noscript>
+<footer class="guidance"><details class="key-guide"><summary>Leyenda de iconos</summary><ul id="icon-key"></ul></details><p><strong>Git:</strong> debajo de la ruta van la rama, los commits ↑ por enviar y ↓ por recibir. El número antes del disquete cuenta archivos seguidos con cambios pendientes de commit; cada archivo cuenta una sola vez. El número antes de la hoja con + cuenta archivos nuevos sin seguimiento. Un contador a cero se oculta. Los iconos informan, no guardan nada.</p><p><strong>Entrega y cierre no son lo mismo.</strong> «Ver entrega» abre un resultado de ejemplo del chat y muestra qué se comprobó. Un cierre de subagente es solo su último estado observado: «terminada» no significa «verificada». Sin entrega o cierre observado no se reserva su espacio.</p><p><strong>Brain:</strong> después del nombre del proyecto, el icono resume la última observación de la memoria. «Sin proyecto» indica ausencia de vínculo comprobada; «Sin comprobar» significa que aún no se sabe. Un recibo de guardado no basta para decir que se releyó la memoria. No es un indicador de conexión ni de permiso de escritura.</p><p>Las dos escenas usan datos ficticios; los controles de la maqueta no consultan Git, Brain, sesiones ni cuota. La × cierra solo su vista. Atención se oculta sin pregunta; si no hay ruta a la sesión, en Pi se leería «Ver en origen». Uso sigue siendo la cuota de Codex y la marca en Capacidades indica herramientas disponibles, no conexión.</p></footer>
+</main>
+<template id="card"><article class="specimen surface">
+  <p class="eyebrow"></p><h2></h2><div class="glass">
+  <div class="term" aria-label="Panel de ejemplo">
+    <header class="unit session"><h3></h3><button class="close" type="button" aria-label="Cerrar panel" title="Cerrar panel">×</button></header>
+    <section class="unit repo" aria-label="Repositorio"><h4 class="path clip"></h4><div class="git">
+      <span class="branch clip"></span> <span class="up" role="img" aria-label="2 commits por enviar" title="2 commits por enviar">↑2</span> <span class="down" role="img" aria-label="1 commit por recibir" title="1 commit por recibir">↓1</span>
+      <span class="git-flag to-commit" role="img" hidden><b></b> <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#g-disk"/></svg></span>
+      <span class="git-flag untracked" role="img" hidden><b></b> <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#g-new-file"/></svg></span>
+    </div></section>
+    <section class="unit brain" aria-label="Brain: último estado observado"><div class="brain-head"><h4>Brain</h4> <span class="sep" aria-hidden="true">✦</span> <span class="clip project-name"></span> <span class="sep" aria-hidden="true">✦</span> <span class="brain-memory" role="img"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use/></svg></span></div></section>
+    <section class="unit alert"><h4>Atención</h4><div class="question"><button type="button" class="ask action notice" aria-label="Ver pregunta de Diseño móvil (simulación)">[Ver pregunta]</button><span class="meta">·</span><span class="clip" title="Diseño móvil">Diseño móvil</span></div></section>
+    <section class="unit delivery" hidden><div class="delivery-head"><h4>Última entrega</h4><button type="button" class="show-result" aria-haspopup="dialog" aria-controls="result-dialog">[Ver entrega]</button></div><div class="delivery-name clip"></div><div class="evidence meta"></div></section>
+    <section class="unit tasks"><h4>Subagentes <span class="sep" aria-hidden="true">✦</span> <span class="meta launched"></span></h4><div class="agent"><span class="state meta">En curso</span> <span class="sep" aria-hidden="true">✦</span> <span class="clip"></span></div><div class="closure" hidden><span class="state meta">Último cierre:</span> <span class="clip task-label"></span> <span class="sep" aria-hidden="true">✦</span> <span class="end"></span></div></section>
+    <section class="unit usage"><h4>Uso <span class="meta">· Codex</span></h4><table aria-label="Ventanas de uso de Codex de ejemplo"><thead><tr><th scope="col">Ventana</th><th scope="col">Usado</th><th scope="col">Reinicio</th></tr></thead><tbody><tr><td>5 h</td><td>34%</td><td>18:00</td></tr><tr><td>7 d</td><td>62%</td><td>09/12 09:00</td></tr></tbody></table></section>
+    <section class="unit caps"><h4><button type="button" class="fold" aria-expanded="false"><span class="mark" aria-hidden="true">▸</span>Capacidades</button></h4><ul class="cap-list" hidden><li><span>✓</span>Web</li><li><span>✓</span>Imágenes</li><li><span>✓</span>Memoria</li><li><span>✓</span>Conocimiento</li><li><span>✓</span>Codemode</li></ul></section>
+  </div>
+  <div class="closed" hidden><p>Panel cerrado</p><button type="button" class="reopen">Volver a abrir</button></div>
+  </div><p class="local-note" role="status"></p></article></template>
+<dialog class="surface result-dialog" id="result-dialog" aria-labelledby="result-title"><p class="eyebrow">Mensaje de entrega · ejemplo local</p><h2 id="result-title"></h2><dl class="result-body"></dl><p class="result-evidence"></p><form method="dialog"><button autofocus>Volver al Panel</button></form></dialog>
+<script>
+'use strict';
+const $=(s,p=document)=>p.querySelector(s);
+const words={short:{session:'Interfaz de Stela',path:'…/StelaShell',fullPath:'~/Proyectos/StelaShell',branch:'main'},long:{session:'Accesibilidad del Panel de StelaShell en terminal estrecha',path:'…/clientes/PortalOperaciones',fullPath:'~/Proyectos/clientes/PortalOperaciones',branch:'feature/accesibilidad-del-panel-en-terminal-estrecha'}};
+// Local scenarios only. One path intentionally has both staged and unstaged edits.
+const edits={staged:['src/panel.ts','docs/atajos.md'],unstaged:['src/panel.ts','src/tema.ts']};
+const newPaths=['estudios/panel.svg','notas/paleta.md'];
+const gitCases={clean:{},tracked:edits,untracked:{untracked:newPaths},both:{...edits,untracked:newPaths}};
+// An absent observation is not an observed absence of a principal Project. Memory is independent.
+const brainCases={unseen:{},noProject:{project:null,memory:'read'},read:{project:'StelaShell',memory:'read'},verified:{project:'StelaShell',memory:'verified'},savedOnly:{project:'StelaShell',memory:'savedOnly'},uncertain:{project:'StelaShell',memory:'uncertain'}};
+const memoryObservations={
+  unseen:{icon:'g-unknown',label:'Memoria sin comprobar',detail:'No consta una observación para esta muestra.'},
+  read:{icon:'g-book',label:'Memoria leída',detail:'No acredita un guardado ni confirma un recibo anterior.'},
+  verified:{icon:'g-verified',label:'Memoria guardada y releída',detail:'Constan el recibo y su relectura confirmada en el mismo contexto.'},
+  savedOnly:{icon:'g-disk',label:'Guardada; relectura sin confirmar',detail:'Consta el recibo de guardado, no una relectura confirmada.'},
+  uncertain:{icon:'g-uncertain',label:'Intento de guardado sin confirmar',detail:'No consta el recibo. No se afirma éxito ni fallo.'}
+};
+const deliveries={
+  guide:{title:'Guía de atajos del Panel',proof:'3 atajos cotejados con la guía',items:[['Alt+A','Abre o cierra el Panel.'],['Esc','En la vista principal a pantalla completa, vuelve al chat. Dentro de una tarea, vuelve primero a la lista.'],['Alt+C','Con el Panel abierto, despliega o pliega Capacidades.']]},
+  copy:{title:'Texto del aviso de cuota',proof:null,items:[['Si falta la sesión de Pi','«Codex · Inicia sesión en Pi».'],['Si falta el dato','«Codex · No disponible». No sustituir la lectura por 0 %.']]}
+};
+const scenes={
+  rail:{kind:'Vista lateral',caption:'38 columnas · en curso',git:'tracked',brain:'read',delivery:'guide',launched:3,active:'Contraste',last:{name:'Atlas',state:'fallida'}},
+  sheet:{kind:'Pantalla completa',caption:'38 columnas · al volver',git:'both',brain:'verified',delivery:'copy',launched:3,active:null,last:{name:'Contraste',state:'terminada'}}
+};
+const noProof='Sin comprobación registrada';
+function addIconKey(){
+  const git=[['g-disk','Git: archivos con cambios pendientes de commit'],['g-new-file','Git: archivos nuevos sin seguimiento']];
+  const brain=Object.values(memoryObservations).map(({icon,label})=>[icon,`Brain: ${label}`]);
+  const ns='http://www.w3.org/2000/svg';
+  for(const [id,label] of [...git,...brain]){const li=document.createElement('li'),svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');svg.setAttribute('class','glyph');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#'+id);svg.append(use);li.append(svg,label);$('#icon-key').append(li);}
+}
+addIconKey();
+const colors={dark:['#299df0','#4dcfff','#8ceaff'],light:['#00558e','#006087','#17688b']};
+const rgb=hex=>[1,3,5].map(at=>parseInt(hex.slice(at,at+2),16));
+// Match reply-edge.ts: one background cell per row; 1 row = middle, 2 = endpoints.
+function tone(stops,row,n){const last=n-1,m=Math.floor(n/2);if(n===1||row===m&&n>2)return stops[1];if(row===0)return stops[0];if(row===last)return stops[2];const a=row<m?0:1,t=row<m?row/m:(row-m)/(last-m);const lo=rgb(stops[a]),hi=rgb(stops[a+1]);return `rgb(${lo.map((v,i)=>Math.round(v+(hi[i]-v)*t)).join(',')})`;}
+function paint(unit){const edge=$('.edge',unit),n=Math.round(unit.getBoundingClientRect().height/parseFloat(getComputedStyle(unit).lineHeight)),stops=colors[document.body.dataset.theme];const key=`${document.body.dataset.theme}:${n}`;if(edge.dataset.key===key)return;edge.dataset.key=key;edge.replaceChildren();if(!stops||!n)return;for(let i=0;i<n;i++){const cell=document.createElement('i');cell.style.backgroundColor=tone(stops,i,n);edge.append(cell);}}
+function refresh(){for(const u of document.querySelectorAll('.unit'))paint(u);}
+function showCounts(card,{staged=[],unstaged=[],untracked=[]}){
+  const tracked=new Set([...staged,...unstaged]),newFiles=new Set(untracked.filter(path=>!tracked.has(path)));
+  for(const [sel,n,what] of [['.to-commit',tracked.size,'con cambios pendientes de commit'],['.untracked',newFiles.size,'sin seguimiento']]){
+    const flag=$(sel,card);flag.hidden=n===0;$('b',flag).textContent=n?String(n):'';
+    flag.title=n?`${n} ${n===1?'archivo':'archivos'} ${what}`:'';flag.setAttribute('aria-label',flag.title);
+  }
+}
+function showBrain(card,{project,memory='unseen'}){
+  const label=$('.project-name',card),mark=$('.brain-memory',card),observation=memoryObservations[memory];
+  label.textContent=project===undefined?'Sin comprobar':project??'Sin proyecto';
+  label.title=project===undefined?'Aún no se comprobó el proyecto principal.':project===null?'Se observó que no hay proyecto principal vinculado.':`Proyecto principal observado: ${project}`;
+  $('use',mark).setAttribute('href','#'+observation.icon);mark.dataset.state=memory;
+  mark.setAttribute('aria-label',observation.label);mark.title=`${observation.label}. ${observation.detail}`;
+}
+function scenario(){
+  const long=$('#long').checked,s=words[long?'long':'short'],fresh=$('#fresh').checked,gitCase=$('#git-case').value,brainCase=$('#brain-case').value;
+  const brainPicker=$('#brain-case');brainPicker.disabled=fresh;brainPicker.title=fresh?'Un chat de ejemplo nuevo no tiene observaciones anteriores.':'';
+  for(const card of document.querySelectorAll('.specimen')){
+    const at=sel=>$(sel,card),model=scenes[card.dataset.view];
+    for(const [sel,label] of [['.session h3',s.session],['.path',s.path],['.branch',s.branch]]){const node=at(sel);node.textContent=label;node.title=sel==='.path'?s.fullPath:label;}
+    showCounts(card,gitCases[gitCase==='sample'?model.git:gitCase]);
+    const brain=brainCases[fresh?'unseen':brainCase==='sample'?model.brain:brainCase];
+    showBrain(card,long&&brain.project?{...brain,project:'Interfaz y accesibilidad de StelaShell en terminal estrecha'}:brain);
+    at('.alert').hidden=!$('#questions').checked;if(at('.alert').hidden)at('.local-note').textContent='';
+    const result=!fresh&&deliveries[model.delivery];at('.delivery').hidden=!result;
+    at('.delivery-name').textContent=at('.delivery-name').title=result?result.title:'';at('.evidence').textContent=result?(result.proof??noProof):'';
+    const active=!fresh&&model.active,last=!fresh&&model.last;
+    at('.launched').textContent=`${fresh?0:model.launched} lanzados`;at('.agent').hidden=!active;at('.agent .clip').textContent=active||'';
+    at('.closure').hidden=!last;const lastName=last?(long?'Revisión de accesibilidad del atlas en terminal estrecha':last.name):'';
+    at('.task-label').textContent=at('.task-label').title=lastName;at('.end').textContent=last?last.state:'';at('.end').classList.toggle('failed',!!last&&last.state==='fallida');
+  }refresh();
+}
+function showResult(result){
+  const dialog=$('#result-dialog');$('#result-title').textContent=result.title;
+  $('.result-body',dialog).replaceChildren(...result.items.flatMap(([label,body])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=body;return [dt,dd];}));
+  $('.result-evidence',dialog).textContent=result.proof?'Comprobación: '+result.proof+'.':noProof+'.';dialog.showModal();
+}
+const baseCols=38;
+for(const [id,model] of Object.entries(scenes)){
+  const card=$('#card').content.firstElementChild.cloneNode(true),term=$('.term',card),closed=$('.closed',card),close=$('.close',card),open=$('.reopen',card),fold=$('.fold',card),list=$('.cap-list',card);
+  card.dataset.view=id;card.style.setProperty('--cols',baseCols);$('.eyebrow',card).textContent=model.kind;$('h2',card).textContent=model.caption;
+  term.setAttribute('aria-label',`Panel de ejemplo: ${model.kind.toLowerCase()}`);list.id=`capacidades-${id}`;fold.setAttribute('aria-controls',list.id);
+  $('.show-result',card).onclick=()=>{if(!$('.delivery',card).hidden)showResult(deliveries[model.delivery]);};
+  for(const u of card.querySelectorAll('.unit')){const edge=document.createElement('span');edge.className='edge';edge.setAttribute('aria-hidden','true');u.prepend(edge);}
+  const note=$('.local-note',card);$('.ask',card).onclick=()=>{note.textContent='En Pi se abriría la sesión «Diseño móvil». Esta muestra no abre otra sesión ni responde la pregunta.';};
+  const show=on=>{term.hidden=!on;closed.hidden=on;note.textContent='';(on?close:open).focus({preventScroll:true});refresh();};close.onclick=()=>show(false);open.onclick=()=>show(true);
+  term.addEventListener('keydown',e=>{if(e.key==='Escape'&&!term.hidden){e.preventDefault();show(false);}});
+  fold.onclick=()=>{list.hidden=!list.hidden;fold.setAttribute('aria-expanded',String(!list.hidden));$('.mark',fold).textContent=list.hidden?'▸':'▾';refresh();};
+  $('#gallery').append(card);
+}
+for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{document.body.dataset.theme=b.dataset.pick;for(const x of document.querySelectorAll('[data-pick]'))x.setAttribute('aria-pressed',String(x===b));refresh();};
+for(const id of ['questions','long','git-case','brain-case','fresh'])$('#'+id).onchange=scenario;scenario();if(window.ResizeObserver){const observer=new ResizeObserver(refresh);document.querySelectorAll('.unit').forEach(u=>observer.observe(u));}window.addEventListener('resize',refresh);
+</script>
+</body>
+</html>
