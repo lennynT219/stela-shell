@@ -3,6 +3,7 @@ import { KnowledgeAccess } from "./access.ts";
 import { short } from "../blocks/families.ts";
 import { NOTE_BYTES, resolveScope, writing, type Call, type Operation } from "./client.ts";
 import { stringify, uuid, type ObjectValue } from "../memory/protocol.ts";
+import { observeBrain } from "../panel-observations.ts";
 import { projectClient } from "./project-client.ts";
 import { registerProjectCommands, visibleProjects } from "./project-commands.ts";
 import { sourcesPreference, type SourcePreference } from "./sources.ts";
@@ -107,6 +108,7 @@ export function registerKnowledge(pi: ExtensionAPI, deps: Dependencies = {}) {
     if (!valid()) return;
     const principal = active.find(p => p.id === primary);
     if (!principal) return;
+    observeBrain(pi,ctx,{kind:"project",value:principal.title});
     return { primary: principal, additional: active.filter(p => prefs.ids.includes(p.id)), valid };
   }
 

@@ -8,6 +8,7 @@ import { isAbsolute } from "node:path";
 import type { ObjectValue } from "./protocol.ts";
 import { primaryActivity, type PrimaryActivity } from "../primary-activity.ts";
 import { localDiagnostic } from "./diagnostics.ts";
+import { observeBrain } from "../panel-observations.ts";
 import { registerProjectAssociation } from "../project-association.ts";
 
 export interface Dependencies {
@@ -108,7 +109,12 @@ export function registerMemory(pi: ExtensionAPI, dependencies: Dependencies = {}
         write:() => active("ss_memory_save"),scopeUnchanged:scopeMatches,
         confirm:ctx.hasUI ? (title: string,message: string,signal: AbortSignal) => ctx.ui.confirm(title,message,{signal}) : undefined,
       };
-      state = new MemoryState(ctx.cwd,config,access,dependencies.client?.(ctx,config),fence,childEnvironment);
+      state = new MemoryState(ctx.cwd,config,access,dependencies.client?.(ctx,config),fence,childEnvironment,
+        (value,scopeChanged) => {
+          if (version !== generation || !owns(ctx)) return;
+          if (scopeChanged) observeBrain(pi,ctx,{kind:"project", value:undefined});
+          observeBrain(pi,ctx,{kind:"memory", value});
+        });
       const owner = state;
       if (config.vault === undefined && config.boundary === ctx.cwd) {
         const selectedEnvironment = JSON.stringify(Object.entries(childEnvironment).sort(([a], [b]) => a.localeCompare(b)));

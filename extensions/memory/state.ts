@@ -2,6 +2,9 @@ import { isAbsolute, relative } from "node:path";
 import { MemoryClient, MemoryClientError, MAX_INPUT_BYTES, type Options } from "./client.ts";
 import { stringify, type ObjectValue, type Operation, type Response } from "./protocol.ts";
 import { localDiagnostic } from "./diagnostics.ts";
+import type { MemoryMark } from "../panel-observations.ts";
+
+type DisplayObservation = (mark: MemoryMark, scopeChanged: boolean) => void;
 
 export interface Configuration { executable: string; vault?: string; boundary: string }
 export interface Client { call(operation: Operation, args?: ObjectValue, signal?: AbortSignal): Promise<Response>; cancel(): void; close(): Promise<void> }
@@ -72,6 +75,10 @@ function creation(value: ObjectValue) {
 
 /** One scoped transient snapshot, one active operation; no second store or completion-hook writer. */
 export class MemoryState {
+  private readonly observe?: DisplayObservation;
+  private mark(value: MemoryMark, scopeChanged = false) {
+    try { this.observe?.(value,scopeChanged); } catch { /* Rendering can never change a read, publication or its receipt. */ }
+  }
   private readonly client: Client;
   private version = 0;
   private humanReady = false;
@@ -88,7 +95,8 @@ export class MemoryState {
   readonly fence: PublicationFence;
   private readonly access: Access;
   constructor(cwd: string, configuration: Configuration, access: Access,
-      client?: Client, fence: PublicationFence = { uncertain: false }, environment?: Options["environment"]) {
+      client?: Client, fence: PublicationFence = { uncertain: false }, environment?: Options["environment"], observe?: DisplayObservation) {
+    this.observe = observe;
     this.cwd = cwd; this.configuration = { ...configuration }; this.access = access; this.fence = fence;
     if (![configuration.executable,configuration.boundary,cwd].every(validPath) ||
         (configuration.vault !== undefined && !validPath(configuration.vault)) ||
@@ -133,7 +141,7 @@ export class MemoryState {
         finished = true;
         this.association = false;
         if (outcome === "uncertain") this.fence.uncertain = true;
-        if (outcome !== "not_applied") this.invalidate();
+        if (outcome !== "not_applied") { this.invalidate(); this.mark("unknown"); }
       },
     };
   }
@@ -167,6 +175,8 @@ export class MemoryState {
       if (version === this.version && !this.closed) {
         this.snapshot = undefined;
         this.last = error instanceof MemoryClientError || error instanceof StateError ? error.status : "error";
+        if (error instanceof MemoryClientError && error.status === "save_unconfirmed") this.mark("uncertain");
+        else if (error instanceof StateError && ["ENVIRONMENT_CHANGED","CONFIGURATION_CHANGED","SCOPE_CHANGED","SCOPE_CHECK_FAILED"].includes(error.code)) this.mark("unknown",true);
       }
       throw error;
     } finally { signal?.removeEventListener("abort", abort); this.busy = false; if (this.active === controller) this.active = undefined; }
@@ -178,7 +188,9 @@ export class MemoryState {
       // A fresh explicit read of an accepted, complete binding permits future work,
       // but never retrospectively confirms a lost publication or retries it.
       if (reconcile && r.status === "found") this.fence.uncertain = false;
-      return this.view();
+      const view = this.view();
+      if (!this.fence.uncertain) this.mark(r.status === "found" && typeof view.accepted_markdown === "string" ? "read" : "unknown");
+      return view;
     });
   }
   async save(value: ObjectValue, signal?: AbortSignal): Promise<ObjectValue> {
@@ -276,7 +288,14 @@ export class MemoryState {
         }
         return !unchanged;
       };
-      if (scopeDrift()) return receipt;
+      const finishReceipt = () => {
+        if (!this.closed && version === this.version) {
+          if (result.status === "saved") this.mark(receipt.read_back === "confirmed" ? "verified" : "saved",receipt.scope_changed===true);
+          else this.mark(receipt.read_back === "confirmed" ? "read" : "unknown",receipt.scope_changed===true); // unchanged is not a new publication
+        }
+        return receipt;
+      };
+      if (scopeDrift()) return finishReceipt();
       try {
         this.check(version,combined);
         const current = (await this.client.call("resolve",this.context,combined)).result;
@@ -287,7 +306,7 @@ export class MemoryState {
       } catch { /* Publication receipt remains confirmed; no retry or rollback. */ }
       // A detected drift during read-back must not disappear in the catch above.
       scopeDrift();
-      return receipt;
+      return finishReceipt();
     });
   }
 }

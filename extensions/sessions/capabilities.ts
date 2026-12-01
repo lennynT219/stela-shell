@@ -7,7 +7,7 @@ const groups = [
 ] as const;
 
 /** Local Pi tool selection only. A mark says nothing about availability of an external service. */
-export function capabilityLines(active: readonly string[]): string[] {
+export function capabilityLines(active: readonly string[], indent = "  "): string[] {
   const names = new Set(active);
-  return groups.map(([label, tools]) => `  ${tools.every(name => names.has(name)) ? "✓ " : "  "}${label}`);
+  return groups.map(([label, tools]) => `${indent}${tools.every(name => names.has(name)) ? "✓ " : "  "}${label}`);
 }

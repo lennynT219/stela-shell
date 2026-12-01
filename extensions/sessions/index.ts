@@ -257,14 +257,15 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
   const { HStack, Text, truncateToWidth } = drawing;
   const { registerBlocks, familyMessage } = await import("../blocks/index.ts");
   registerBlocks(pi,{ ...drawing, highlightCode, getLanguageFromPath });
-  const { registerChatColors } = await import("./chat-colors.ts");
+  const { registerChatColors, panelReplyEdge } = await import("./chat-colors.ts");
   registerChatColors(pi, host, drawing);
   registerWriteScope(pi, getAgentDir);
   const caption = registerUsageFooter(pi, truncateToWidth, registerSpeed(pi, readStoredCredential));
   registerCommandSearch(pi);
   registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth);
   const { registerActivity } = await import("./activity.ts");
-  const panel = registerActivity(pi, { HStack, truncateToWidth, matchesKey: drawing.matchesKey, wrap: drawing.wrapTextWithAnsi },
+  const panel = registerActivity(pi, { HStack, truncateToWidth, matchesKey: drawing.matchesKey, wrap: drawing.wrapTextWithAnsi,
+    width: drawing.visibleWidth, edge: theme => panelReplyEdge(theme,drawing) },
     c => c instanceof ExtensionSelectorComponent || c instanceof ExtensionInputComponent || c instanceof ExtensionEditorComponent,
     undefined, (signal, ctx) => ctx.model?.provider === "openai-codex" ? readPiQuota(ctx, readStoredCredential, signal) : readCodexQuota(signal));
   const { registerPanelEditor } = await import("./panel-editor.ts");

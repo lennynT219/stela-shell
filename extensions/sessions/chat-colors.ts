@@ -80,6 +80,9 @@ function chatPalette(theme: Theme, ui: Colors) {
     userInk: adjusted === text ? undefined : fg(adjusted) };
 }
 
+// Panels resolve the very same stops (including indexed and custom-theme contrast adjustments).
+export function panelReplyEdge(theme: Theme, ui: Colors) { return chatPalette(theme,ui).edge; }
+
 /** Pi has no native-chat style hook. Scope its theme calls to native message rendering,
  * without replacing the active theme, Markdown parser, links, or transcript content. */
 export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme) {

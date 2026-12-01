@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { observeBrain } from "../panel-observations.ts";
 import { reserveProjectAssociation } from "../project-association.ts";
 import { stringify, uuid, type ObjectValue, type Value } from "../memory/protocol.ts";
 import { resolveScope } from "./client.ts";
@@ -68,12 +69,14 @@ export function registerProjectCommands(pi: ExtensionAPI, env: NodeJS.ProcessEnv
       need(canRead() && ["unbound", "found"].includes(String(statusReply.status)) && record(statusReply.expected) && record(statusReply.expected.memory));
       const expected = statusReply.expected, memory = expected.memory as ObjectValue;
       const principal = statusReply.principal === null ? undefined : choice(statusReply.principal);
+      if (!signal.aborted) observeBrain(pi,ctx,{kind:"project",value:principal?.title ?? null});
       const status: ProjectStatus = { principal, memory: memory.status === "found" ? "found" : memory.status === "unbound" ? "unbound" : "unavailable" };
       const write = async (operation: "bind" | "create_and_bind", args: ObjectValue, selected: ProjectChoice): Promise<Publication> => {
         if (!canWrite() || signal.aborted || outcome !== "not_applied") return { status: "not_applied" };
         try {
           // This bool comes only after the exact preview/selection was confirmed in the user UI.
           outcome = "uncertain";
+          observeBrain(pi,ctx,{kind:"project",value:undefined});
           const r = await brain.call(operation, { ...args, expected, human_approved: true }, signal);
           if (r.status === "bound") {
             const actual = choice(r.project);
@@ -81,6 +84,7 @@ export function registerProjectCommands(pi: ExtensionAPI, env: NodeJS.ProcessEnv
             if (!canWrite() || signal.aborted || actual.path !== selected.path || actual.title !== selected.title)
               return { status: "linked_scope_changed", project: actual };
             outcome = "bound";
+            observeBrain(pi,ctx,{kind:"project",value:actual.title});
             return { status: "linked", project: actual };
           }
           if (r.status === "partial") return { status: "partial", project: choice(r.project),
@@ -175,7 +179,8 @@ export function registerProjectCommands(pi: ExtensionAPI, env: NodeJS.ProcessEnv
     need(canRead() && scope.valid() && listed.status === "listed" && uuid(listed.project_id));
     const catalog = visibleProjects(await brain.call("list", {}, signal));
     const principal = catalog.find(p => p.id === listed.project_id);
-    need(principal && canRead() && scope.valid());
+    need(principal && canRead() && scope.valid() && !signal.aborted);
+    observeBrain(pi,ctx,{kind:"project",value:principal.title});
     const preference = sourcesPreference(await hooks.profile(), ctx.cwd, principal.id, brain.authority.vaultScope);
     await sourcesMenu(dialogs(ctx.ui, () => canRead() && scope.valid(), signal), {
       status: async () => ({ principal, memory: "unavailable" }),

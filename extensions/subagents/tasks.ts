@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { TaskRow } from "../activity-events.ts";
+import type { TaskClosure, TaskRow } from "../activity-events.ts";
 import type { RunResult } from "./runner.ts";
 
 export interface Assignment {
@@ -85,6 +85,8 @@ export class TaskQueue {
   private waiters = new Set<() => void>();
   private closed = false;
   private admissions = 0;
+  private closure?: TaskClosure;
+  get lastClosed(): TaskClosure | undefined { return this.closure && { ...this.closure }; }
   get admitted(): number { return this.admissions; }
   activityRows(): TaskRow[] {
     return Array.from(this.entries.values(), ({task, lastAction}) => ({id: task.id, label: task.assignment.label,
@@ -134,6 +136,7 @@ export class TaskQueue {
     if (!entry || !["queued", "running"].includes(entry.task.state)) return false;
     if (entry.task.state === "queued") {
       entry.task.state = "cancelled";
+      this.closure = { id, label:entry.task.assignment.label, state:"cancelled" };
       entry.task.result = { status: "cancelled", output: "", error: "Cancelled before launch.", diagnostics: "", trace: [], truncated: false };
     } else entry.task.state = "cancelling";
     entry.controller.abort();
@@ -205,6 +208,7 @@ export class TaskQueue {
         if (entry.controller.signal.aborted) result = { ...result, status: "cancelled", error: "Cancelled; any output is partial." };
         entry.task.result = result;
         entry.task.state = result.status;
+        this.closure = { id:entry.task.id, label:entry.task.assignment.label, state:result.status };
         this.live.delete(entry.task.id);
         this.changed();
         this.pump();

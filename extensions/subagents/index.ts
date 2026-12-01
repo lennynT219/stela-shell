@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { REQUEST_TASKS, TASKS_EVENT, type TaskSignal } from "../activity-events.ts";
+import { REQUEST_TASKS, TASKS_EVENT, type TaskClosure, type TaskSignal } from "../activity-events.ts";
 import { callRenderer, messageRenderer, type MakeText } from "../presentation.ts";
 import type { ExtensionAPI, ExtensionContext, MessageRenderer } from "@earendil-works/pi-coding-agent";
 import { TaskQueue, DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, executionTimeoutSeconds, concurrencyLimit, validateAssignment, type Task } from "./tasks.ts";
@@ -23,6 +23,15 @@ export function historicalAdmissions(entries: ReturnType<ExtensionContext["sessi
     if (typeof id === "string" && /^task-[0-9a-f-]{36}$/.test(id)) ids.add(id);
   }
   return ids.size;
+}
+function recordedClosure(branch: ReturnType<ExtensionContext["sessionManager"]["getBranch"]>): TaskClosure | undefined {
+  for (let i=branch.length-1;i>=0;i--) {
+    const e=branch[i];
+    if (e.type!=="custom_message" || e.customType!==RESULT_TYPE) continue;
+    const d=e.details as {lastClosed?:unknown; taskId?:unknown; label?:unknown; state?:unknown} | undefined;
+    if (d?.lastClosed===true && typeof d.taskId==="string" && typeof d.label==="string" &&
+      (d.state==="completed" || d.state==="failed" || d.state==="cancelled")) return {id:d.taskId,label:d.label,state:d.state};
+  }
 }
 const assignmentSchema = {
   type: "object", additionalProperties: false, required: ["label", "objective", "references", "done_when"],
@@ -129,13 +138,13 @@ export function registerSubagents(pi: ExtensionAPI, dependencies: Dependencies =
   let queue: TaskQueue | undefined;
   let owner: ExtensionContext | undefined;
   let generation = 0;
-  let legacyWidget = false, historical = 0;
+  let legacyWidget = false, historical = 0, historicalClose: TaskClosure | undefined;
   const updateWidget = () => {
     if (!owner?.hasUI || !queue) return;
     if (owner.mode === "tui" && pi.events) {
       let claimed = false;
       pi.events.emit(TASKS_EVENT, { manager: owner.sessionManager, id: owner.sessionManager.getSessionId(),
-        tasks: queue.activityRows(), launched: historical + queue.admitted,
+        tasks: queue.activityRows(), launched: historical + queue.admitted, lastClosed: queue.lastClosed ?? historicalClose,
         claim() { claimed = true; } } satisfies TaskSignal);
       if (claimed) { if (legacyWidget) owner.ui.setWidget(WIDGET, undefined); legacyWidget = false; return; }
     }
@@ -151,7 +160,8 @@ export function registerSubagents(pi: ExtensionAPI, dependencies: Dependencies =
     queue = undefined;
     await old?.cancelAll(true);
     owner = ctx;
-    historical = historicalAdmissions(ctx.sessionManager.getBranch());
+    const branch = ctx.sessionManager.getBranch();
+    historical = historicalAdmissions(branch); historicalClose = recordedClosure(branch);
     queue = new TaskQueue(concurrencyLimit(pi.getFlag("ss-tasks-concurrency")), updateWidget);
     updateWidget();
   };
@@ -195,7 +205,8 @@ export function registerSubagents(pi: ExtensionAPI, dependencies: Dependencies =
     const next = [...entries, ...ready.map((task) => ({
       type: "custom_message" as const, customType: RESULT_TYPE, content: formatResult(task), display: true,
       // Raw diagnostics and tool traces stay in bounded memory for human inspection.
-      details: { taskId: task.id, label: task.assignment.label, state: task.state, truncated: task.result?.truncated,
+      details: { taskId: task.id, label: task.assignment.label, state: task.state,
+        ...(current.lastClosed?.id === task.id ? { lastClosed:true } : {}), truncated: task.result?.truncated,
         ...(task.sourcesMayHaveChanged ? { sourcesMayHaveChanged: true } : {}), ...(task.result && partialEvidenceWarning(task.result) ? { partialEvidence: true } : {}),
         ...(task.result && !task.result.output.trim() ? { noAnswer: true } : {}) },
     }))];

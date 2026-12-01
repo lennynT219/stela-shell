@@ -5,6 +5,8 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import type { Component, TUI } from "@earendil-works/pi-tui";
 import { activeState, REQUEST_TASKS, TASKS_EVENT, type TaskSignal } from "../activity-events.ts";
 import { readCodexQuota, type Quota } from "./codex-quota.ts";
+import { BRAIN_OBSERVED, type BrainSignal } from "../panel-observations.ts";
+import { registerDeliveries, deliveryText, lastDelivery } from "./panel-delivery.ts";
 import { capabilityLines } from "./capabilities.ts";
 import { watchGit } from "./git-summary.ts";
 import { activityView, type Drawing, type ViewState } from "./activity-view.ts";
@@ -51,7 +53,8 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   let view: ReturnType<typeof activityView> | undefined, watching: ReturnType<typeof watchQuestions> | undefined;
   let lifetime = new AbortController(), jumping = false;
   const state: ViewState = { open: false, tasks: [], questions: [] };
-  const owns = (ctx: ExtensionContext) => ctx.mode === "tui" && owner?.sessionManager === ctx.sessionManager && session === ctx.sessionManager.getSessionId();
+  const owns = (ctx: ExtensionContext) => ctx.mode === "tui" && owner?.sessionManager === ctx.sessionManager && owner.cwd === ctx.cwd && session === ctx.sessionManager.getSessionId();
+  const resetDelivery = registerDeliveries(pi,owns,d => { state.delivery=d; if (state.open) host?.requestRender(); });
   let stopGit: (() => void) | undefined;
   const clearGit = () => { stopGit?.(); stopGit = undefined; state.git = undefined; };
   let quotaRequest: AbortController | undefined;
@@ -72,7 +75,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     clearGit(); clearQuota(); state.open = !state.open;
     if (state.open) loadQuota();
     view.refresh();
-    if (state.open && keyboard && state.tasks.length) view.focusList();
+    if (state.open && keyboard) view.focusList();
     if (state.open) stopGit = watchGit(owner.cwd, row => { state.git = row; host?.requestRender(); });
   };
   let displayRoute: ReturnType<typeof herdrRoute> = null;
@@ -91,16 +94,19 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   };
   const stopPeers = () => { const old = watching; watching = undefined; old?.close(); };
   const stop = () => {
-    lifetime.abort(); stopPeers(); clearGit(); clearQuota(); view?.dispose();
+    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); clearQuota(); view?.dispose();
     owner?.ui.setWidget(widgetKey, undefined); owner = undefined; host = view = undefined;
-    state.open = false; state.capabilitiesExpanded = false; state.tasks = []; state.launched = 0; state.questions = []; jumping = false; session = "";
+    state.name = state.delivery = state.lastClosed = state.memory = state.project = undefined;
+    state.open = false; state.capabilitiesExpanded = false; state.tasks = []; state.launched = undefined; state.questions = []; jumping = false; session = "";
   };
   const start = (_event: unknown, ctx: ExtensionContext) => {
     stop(); if (ctx.mode !== "tui") return;
     owner = ctx; session = ctx.sessionManager.getSessionId(); lifetime = new AbortController(); displayRoute = dependencies.route();
+    state.name = ctx.sessionManager.getSessionName(); state.delivery = lastDelivery(ctx.sessionManager.getBranch());
     ctx.ui.setWidget(widgetKey, (tui, theme) => {
       view?.dispose(); host = tui; view = activityView(tui, theme, drawing, state, {
-        toggle, question, canOpen, capabilities: () => capabilityLines(pi.getActiveTools()),
+        toggle, question, canOpen, capabilities: () => capabilityLines(pi.getActiveTools(), ""),
+        original: id => owns(ctx) && state.delivery?.id===id ? deliveryText(ctx.sessionManager.getBranch(),id) : undefined,
       });
       if (state.open) view.refresh();
       const widget = view.widget;
@@ -115,18 +121,30 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     const rows = e.tasks.filter(t => t && typeof t.id === "string" && typeof t.label === "string" && typeof t.objective === "string" &&
       (t.lastAction === undefined || typeof t.lastAction === "string") && (activeState(t.state) || ["completed","failed","cancelled"].includes(t.state)));
     state.launched = e.launched;
+    const c=e.lastClosed;
+    state.lastClosed=c && typeof c.label==="string" && typeof c.id==="string" && ["completed","failed","cancelled"].includes(c.state)
+      ? {id:c.id,label:c.label,state:c.state} : undefined;
     state.tasks = rows.filter(t => activeState(t.state)).slice(0, 8);
     view?.updateDetail(rows);
     e.claim(); view?.refresh();
   });
+  pi.events.on(BRAIN_OBSERVED,(data:unknown)=>{
+    const b=data as BrainSignal;
+    if (!owner || !b || b.manager!==owner.sessionManager || b.session!==session || b.cwd!==owner.cwd) return;
+    if (b.kind==="project" && (b.value==null || typeof b.value==="string")) state.project=b.value;
+    else if (b.kind==="memory" && ["unknown","read","saved","verified","uncertain"].includes(b.value)) state.memory=b.value;
+    else return;
+    if (state.open) host?.requestRender();
+  });
+  pi.on("session_info_changed",(_e,ctx)=>{ if (owns(ctx)) { state.name=ctx.sessionManager.getSessionName(); if (state.open) host?.requestRender(); } });
   pi.on("session_start", start); pi.on("session_tree", start); pi.on("session_shutdown", stop);
   pi.on("model_select", (e, ctx) => {
     if (owns(ctx) && state.open && (e.model.provider === "openai-codex" || e.previousModel?.provider === "openai-codex")) {
       clearQuota(); loadQuota(); host?.requestRender();
     }
   });
-  pi.registerCommand("ss-activity", { description: "Abrir o cerrar el Panel de Git, actividad y preguntas.", handler: async (_args, ctx) => { if (owns(ctx)) toggle(); } });
-  pi.registerShortcut("alt+a", { description: "Abrir/cerrar actividad", handler: async ctx => { if (owns(ctx)) toggle(true); } });
+  pi.registerCommand("ss-activity", { description: "Abrir o cerrar el Panel de la sesión. Con el Panel enfocado, ? muestra la leyenda de Git y Brain.", handler: async (_args, ctx) => { if (owns(ctx)) toggle(); } });
+  pi.registerShortcut("alt+a", { description: "Abrir o cerrar el Panel", handler: async ctx => { if (owns(ctx)) toggle(true); } });
   pi.registerShortcut("alt+c", { description: "Plegar o desplegar Capacidades en el Panel abierto", handler: async ctx => {
     if (owns(ctx)) view?.toggleCapabilitiesFromEditor();
   } });

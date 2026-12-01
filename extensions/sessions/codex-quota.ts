@@ -50,7 +50,7 @@ export async function readPiQuota(ctx: ExtensionContext, read: ReadCredential, s
   return decodePiQuota((await readPiCodex(ctx, read, "usage", signal))?.body);
 }
 
-export function quotaLines(q:Quota, now = new Date()): string[] {
+export function quotaLines(q:Quota, now = new Date(), windowHeading = "Codex"): string[] {
   if (q.state !== "ok") return [q.state === "loading" ? "Codex · Consultando…" : q.state === "pi-signed-out" ? "Codex · Inicia sesión en Pi" : q.state === "signed-out" ? "Codex · Inicia sesión" : "Codex · No disponible"];
   const rows = q.windows.map(w => {
     const m=w.minutes, period = !m ? w.kind : m%1440===0 ? `${m/1440} d` : m%60===0 ? `${m/60} h` : `${m} min`;
@@ -59,8 +59,8 @@ export function quotaLines(q:Quota, now = new Date()): string[] {
     const reset=!d ? "—" : d.toDateString() === now.toDateString() ? time! : `${d.toLocaleDateString("es-ES",{day:"2-digit",month:"2-digit"})} ${time}`;
     return [period, `${w.used}%`, reset];
   });
-  const col=Math.max(5,...rows.map(r=>r[0].length));
-  return [`${"Codex".padEnd(col)}  Usado  Reinicio`, ...rows.map(([p,u,r])=>`${p.padEnd(col)}  ${u.padStart(5)}  ${r}`)];
+  const col=Math.max(windowHeading.length,...rows.map(r=>r[0].length));
+  return [`${windowHeading.padEnd(col)}  Usado  Reinicio`, ...rows.map(([p,u,r])=>`${p.padEnd(col)}  ${u.padStart(5)}  ${r}`)];
 }
 
 export function queryQuota(cmd: Command, signal: AbortSignal): Promise<Quota> {
