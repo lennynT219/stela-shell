@@ -1,9 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { Markdown } from "@earendil-works/pi-tui";
 
-interface Token { type: string; raw: string; text?: string; tokens?: Token[]; header?: Cell[]; rows?: Cell[][] }
+export interface Token { type: string; raw: string; text?: string; lang?: string; tokens?: Token[]; header?: Cell[]; rows?: Cell[][]; align?: (string | null)[] }
 interface Cell { text: string; tokens?: Token[] }
 export interface TextBlock { kind: "code" | "table"; text: string; row: number }
+export type BlockTone = "h" | "a" | "b" | "r" | "c"; // table header, stripes, rule; code surface
+export interface BlockSpan { tone: BlockTone; at: number; width: number }
+export interface FormattedBlock {
+  width: number;
+  actionRow?: number;
+  rows: readonly {line: string; tone?: BlockTone}[];
+}
+export type BlockFormatter = (markdown: Markdown, token: Token, width: number, next: string | undefined, context: unknown,
+  native: () => string[]) => FormattedBlock | undefined;
 const normalize = (s: string) => s.replaceAll("\t", "   "); // Pi's pre-lexer expansion, not a clipboard conversion.
 const lf = (s: string) => s.replace(/\r\n?/g, "\n");
 
@@ -78,36 +87,40 @@ function codeBodies(source: string, groups: Map<number, { lines: string[]; count
   return result;
 }
 
-type RenderToken = (this: Markdown, token: Token, ...args: unknown[]) => string[];
+type RenderToken = (this: Markdown, token: Token, width: number, next?: string, context?: unknown) => string[];
 
 /** Zero-width anchors follow the real Pi Markdown parser through wrapping, lists and quotes.
  * They're private to one verified reply component and are stripped before it leaves render(). */
-export function watchMarkdown(markdown: Markdown, source: string, strip: (text: string) => string) {
+export function watchMarkdown(markdown: Markdown, source: string, strip: (text: string) => string, format?: BlockFormatter) {
   const render = Reflect.get(markdown, "renderToken") as RenderToken | undefined;
   if (typeof render !== "function" || Object.hasOwn(markdown, "renderToken") || !Object.isExtensible(markdown) ||
       Reflect.get(markdown, "text") !== source.trim()) return;
   const original = source.trim(), normalized = lf(normalize(original));
   const prefix = `\x1b_ss-chat-${randomUUID()}:`;
-  const marker = new RegExp(`${prefix}(\\d+)\x07`, "gu");
+  const marker = new RegExp(`${prefix}([habrc]?)(\\d+)\x07`, "gu");
   if (strip(`${prefix}0\x07`) !== "") return;
   const ids = new Map<string, number>();
   const data: ({kind: "code"; lines: string[]} | {kind: "table"; text: string})[] = [];
-  function tagged(this: Markdown, token: Token, ...args: unknown[]) {
-    const rows = render!.call(this, token, ...args);
-    if (!rows.length || (token.type !== "code" && token.type !== "table")) return rows;
+  function tagged(this: Markdown, token: Token, width: number, next?: string, context?: unknown) {
+    const native = () => render!.call(this, token, width, next, context);
     const lines = token.type === "code" ? fence(token.raw) : undefined;
-    if (token.type === "code" && !lines) return rows;
+    if (!lines && token.type !== "table") return native();
     const key = `${token.type}:${lines ? lines.join("\n") : token.raw}`;
     let id = ids.get(key);
     if (id === undefined) {
       const text = token.type === "table" ? tableText(token) : undefined;
-      if (!lines && text === undefined) return rows;
+      if (!lines && text === undefined) return native();
       id = data.length;
       ids.set(key, id);
       data.push(lines ? {kind: "code", lines} : {kind: "table", text: text!});
     }
-    // Keep the native row count and all native styling. A renderer may reuse the same token for identical blocks.
-    return [`${prefix}${id}\x07${rows[0]}`, ...rows.slice(1)];
+    const styled = format?.(this, token, width, next, context, native);
+    // Pi may reuse the same token for identical blocks. The copy anchor identifies its
+    // logical content; separate row marks carry the visual extent through native padding.
+    if (styled?.rows.length) return styled.rows.map(({line, tone}, i) => (i === (styled.actionRow ?? 0) ? `${prefix}${id}\x07` : "") +
+      (tone ? `${prefix}${tone}${styled.width}\x07` : "") + line);
+    const rows = native();
+    return rows.length ? [`${prefix}${id}\x07${rows[0]}`, ...rows.slice(1)] : rows;
   }
   Object.defineProperty(markdown, "renderToken", { value: tagged, configurable: true, writable: true });
   markdown.invalidate();
@@ -115,13 +128,21 @@ export function watchMarkdown(markdown: Markdown, source: string, strip: (text: 
     markdown, source,
     strip: (rows: readonly string[]) => rows.map(line => line.replace(marker, "")),
     read(rows: readonly string[]) {
-      const hits: { id: number; row: number }[] = [];
-      const clean = rows.map((line, row) => line.replace(marker, (_, value) => { hits.push({id: Number(value), row}); return ""; }));
+      const hits: { id: number; row: number }[] = [], spans = new Map<number, BlockSpan>();
+      const clean = rows.map((line, row) => {
+        let removed = 0;
+        return line.replace(marker, (mark, tone: BlockTone | "", value, offset: number) => {
+          if (tone) spans.set(row, {tone, at: offset - removed, width: Number(value)});
+          else hits.push({id: Number(value), row});
+          removed += mark.length;
+          return "";
+        });
+      });
       const blocks: TextBlock[] = [];
       const parsed = Reflect.get(markdown, "cachedTokens")?.deref()?.source;
       // Pi's Mermaid transformer can normalize EOLs even without a diagram. That
       // must not change the bytes we extract from the actual reply.
-      if (!hits.length || typeof parsed !== "string" || lf(parsed) !== normalized) return {clean, blocks};
+      if (!hits.length || typeof parsed !== "string" || lf(parsed) !== normalized) return {clean, blocks, spans};
       const groups = new Map<number, {lines: string[]; count: number}>();
       for (const {id} of hits) {
         const block = data[id];
@@ -139,7 +160,7 @@ export function watchMarkdown(markdown: Markdown, source: string, strip: (text: 
           if (text !== undefined) blocks.push({kind: "code", text, row});
         }
       }
-      return {clean, blocks};
+      return {clean, blocks, spans};
     },
     detach() {
       if (Reflect.get(markdown, "renderToken") !== tagged) return;

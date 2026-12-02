@@ -6,6 +6,7 @@ type Colors = Pick<typeof import("@earendil-works/pi-tui"), "backgroundAnsi" | "
 type Drawing = Colors & Pick<typeof import("@earendil-works/pi-tui"), "Container" | "Markdown" | "stripTerminalSequences">;
 type Hosts = { Theme: typeof Theme; UserMessageComponent: typeof UserMessageComponent; AssistantMessageComponent: typeof AssistantMessageComponent };
 type Surface = "user" | "assistant";
+type BlockInk = (role: ThemeColor, text: string) => string | undefined;
 type RenderBlock = (this: Markdown, block: unknown, token: { type: string; depth?: number }, ...args: unknown[]) => unknown;
 const GOLD = "#FEC90A";
 const EYES = ["#299DF0", "#4DCFFF", "#8CEAFF"];
@@ -85,7 +86,7 @@ export function panelReplyEdge(theme: Theme, ui: Colors) { return chatPalette(th
 
 /** Pi has no native-chat style hook. Scope its theme calls to native message rendering,
  * without replacing the active theme, Markdown parser, links, or transcript content. */
-export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme) {
+export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme, blockInk?: BlockInk) {
   const { Theme, UserMessageComponent, AssistantMessageComponent } = host;
   if (!Theme || !UserMessageComponent || !AssistantMessageComponent) return;
   const user = UserMessageComponent.prototype, assistant = AssistantMessageComponent.prototype, theme = Theme.prototype;
@@ -146,6 +147,10 @@ export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme
   const drawUser = render(oldUser,"user"), drawAssistant = render(oldAssistant,"assistant");
   function styledFg(this: Theme, token: ThemeColor, text: string) {
     if (!surface) return oldFg.call(this,token,text);
+    if (surface === "assistant") {
+      const ink = blockInk?.(token,text);
+      if (ink !== undefined) return ink;
+    }
     if (token === "mdCode" || token === "mdLink" || (token === "mdHeading" && subtitle)) return ramp(text,palette(this)[surface].blue);
     if (token === "mdHeading") return palette(this)[surface].heading + text + fgReset;
     if (surface === "user" && token === "userMessageText") {
@@ -173,11 +178,11 @@ export function mountChatColors(host: Hosts, ui: Drawing, getTheme?: () => Theme
   };
 }
 
-export function registerChatColors(pi: ExtensionAPI, host: Hosts, ui: Drawing) {
+export function registerChatColors(pi: ExtensionAPI, host: Hosts, ui: Drawing, blockInk?: BlockInk) {
   let dispose: (() => void) | undefined;
   pi.on("session_start", (_e,ctx) => {
     if (ctx.mode === "tui" && !dispose && !process.env.NO_COLOR && process.env.TERM !== "dumb") {
-      dispose = mountChatColors(host,ui,() => ctx.ui.theme);
+      dispose = mountChatColors(host,ui,() => ctx.ui.theme,blockInk);
     }
   });
   pi.on("session_shutdown", () => { dispose?.(); dispose = undefined; });

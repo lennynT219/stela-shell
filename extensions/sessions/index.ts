@@ -261,10 +261,12 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
   const { HStack, Text, truncateToWidth } = drawing;
   const { registerBlocks, familyMessage } = await import("../blocks/index.ts");
   registerBlocks(pi,{ ...drawing, highlightCode, getLanguageFromPath });
+  const { createChatBlockStyle } = await import("./chat-block-style.ts");
+  const blockStyle = createChatBlockStyle(drawing);
   const { registerChatColors, panelReplyEdge } = await import("./chat-colors.ts");
-  registerChatColors(pi, host, drawing);
+  registerChatColors(pi, host, drawing, blockStyle.ink);
   const { registerChatActions } = await import("./chat-actions.ts");
-  const mountChatActions = registerChatActions(pi, host, drawing);
+  const mountChatActions = registerChatActions(pi, host, drawing, undefined, blockStyle);
   registerWriteScope(pi, getAgentDir);
   const speed = registerSpeed(pi, readStoredCredential);
   registerCommandSearch(pi);

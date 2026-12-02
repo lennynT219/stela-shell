@@ -1,6 +1,7 @@
 import type { AssistantMessageComponent, ExtensionAPI, ExtensionContext, ToolExecutionComponent } from "@earendil-works/pi-coding-agent";
 import type { Component, Container, Image, TUI, TuiMouseEvent } from "@earendil-works/pi-tui";
-import { watchMarkdown, type TextBlock } from "./chat-action-content.ts";
+import { watchMarkdown, type BlockSpan, type TextBlock } from "./chat-action-content.ts";
+import type { ChatBlockStyle, ChatBlockVariant } from "./chat-block-style.ts";
 import { copyChatImage, MAX_IMAGE_BYTES, type ImageCopy } from "./chat-image-clipboard.ts";
 import { actionInk, COPY_IMAGE, copyLabel, imageViewer, kittyColumns, plainClick, type CopyState, type PreviewImage } from "./chat-image-view.ts";
 
@@ -12,11 +13,11 @@ type Action = {kind: "reply" | "code" | "table"; text: string} | ImageAction;
 interface ChildLines {parts: readonly (readonly string[])[]; children: readonly Component[]}
 interface Group { label: string; actions: Action[] }
 interface Button { x: number; end: number; action: Action }
-interface Row { line: string; native?: number; buttons?: Button[] }
+interface Row { line: string; native?: number; buttons?: Button[]; span?: BlockSpan }
 interface Area extends Button { y: number; bottom: number }
-interface Plan { rows: Row[]; group?: Group; areas?: Area[] }
+interface Plan { rows: Row[]; group?: Group; areas?: Area[]; paint?: ChatBlockVariant["paint"] }
 interface Source {
-  before?(): void;
+  before?(buttons: boolean): void;
   version?(): unknown;
   plan(lines: readonly string[], width: number, inline: boolean): Plan | undefined;
   dispose?(): void;
@@ -25,16 +26,17 @@ type Setter = (action: Action) => void;
 type ReadStatus = (action: Action) => CopyState | undefined;
 const labels: Record<Action["kind"], string> = {reply: "⧉ Copiar", code: "⧉ Copiar código", table: "⧉ Copiar tabla", image: COPY_IMAGE, zoom: "⤢ Ampliar"};
 const caption = (action: Action) => labels[action.kind];
+const copyWidth = (draw: Drawing, kind: Action["kind"]) => Math.max(draw.visibleWidth(labels[kind]), draw.visibleWidth("✓ Copiado"));
 const plainRows = (lines: readonly string[]): Row[] => lines.map((line, native) => ({line, native}));
 const closeLink = "\x1b]8;;\x07";
 
-function replySource(node: AssistantMessageComponent, draw: Drawing): Source {
+function replySource(node: AssistantMessageComponent, draw: Drawing, variant: (buttons: boolean) => ChatBlockVariant | undefined): Source {
   let watches: NonNullable<ReturnType<typeof watchMarkdown>>[] = [];
   let message: object | undefined, slotsSeen: unknown;
-  let whole = "", text: string[] = [];
+  let whole = "", text: string[] = [], style: ChatBlockVariant | undefined;
   const clear = () => { for (const watch of watches) watch.detach(); watches = []; slotsSeen = undefined; };
   return {
-    before() {
+    before(buttons) {
       const last = Reflect.get(node, "lastMessage");
       const selected = last?.role === "assistant" && Reflect.get(node, "isStreaming") === false &&
         (last.stopReason === "stop" || last.stopReason === "toolUse") ? last : undefined;
@@ -46,6 +48,8 @@ function replySource(node: AssistantMessageComponent, draw: Drawing): Source {
         clear();
       }
       if (!text.length) return;
+      const nextStyle = variant(buttons);
+      if (style !== nextStyle) { clear(); style = nextStyle; }
       // The native text slots are distinct from Markdown nested in the thinking mouse regions.
       const slots = Reflect.get(node, "markdownSlots"), body = Reflect.get(node, "contentContainer");
       if (!Array.isArray(slots) || node.children.length !== 1 || node.children[0] !== body || !(body instanceof draw.Container)) { clear(); return; }
@@ -55,7 +59,7 @@ function replySource(node: AssistantMessageComponent, draw: Drawing): Source {
         slotsSeen = slots; return;
       }
       clear(); slotsSeen = slots;
-      if (parts.length === text.length) watches = parts.flatMap((s, i) => watchMarkdown(s.markdown, text[i], draw.stripTerminalSequences) ?? []);
+      if (parts.length === text.length) watches = parts.flatMap((s, i) => watchMarkdown(s.markdown, text[i], draw.stripTerminalSequences, style?.format) ?? []);
     },
     version: () => message,
     plan(lines, width, buttons) {
@@ -72,8 +76,9 @@ function replySource(node: AssistantMessageComponent, draw: Drawing): Source {
           const part = layout.parts[i], watch = watches.find(w => w.markdown === layout.children[i]);
           if (watch) {
             // Use the final native lines so reply gradients and native OSC markers remain in place.
-            const {clean, blocks: local} = watch.read(lines.slice(at, at + part.length));
+            const {clean, blocks: local, spans} = watch.read(lines.slice(at, at + part.length));
             for (let y = 0; y < clean.length; y++) rows[at + y].line = clean[y];
+            for (const [y,span] of spans) rows[at + y].span = span;
             for (const b of local) blocks.push({...b, row: b.row + at});
           }
           at += part.length;
@@ -86,26 +91,33 @@ function replySource(node: AssistantMessageComponent, draw: Drawing): Source {
       }
       const pad = Reflect.get(node, "outputPad"), right = width - (Number.isSafeInteger(pad) && pad >= 1 ? pad : 1);
       const extra = new Map<number, Row[]>();
-      const position = (action: Action) => ({x: right - Math.max(draw.visibleWidth(caption(action)), draw.visibleWidth("✓ Copiado")), end: right, action});
+      const position = (action: Action, end = right) => ({x: end - copyWidth(draw,action.kind), end, action});
       for (const b of blocks) {
         const action: Action = {kind: b.kind, text: b.text};
         group.actions.push(action);
-        const button = position(action);
-        if (!buttons || button.x < 2) continue;
-        const row = rows[b.row];
+        if (!buttons) continue;
+        const row = rows[b.row], span = row.span;
+        const start = span ? draw.visibleWidth(row.line.slice(0,span.at)) : 0;
+        const end = span ? start + span.width - (span.tone === "c" ? 1 : 0) : right;
+        const button = position(action, Math.min(right,end));
+        if (button.x < Math.max(2,start)) continue;
         if (b.kind === "code" && draw.visibleWidth(draw.stripTerminalSequences(row.line).trimEnd()) + 1 <= button.x) row.buttons = [button];
         else { // Table action or a code header too long to share its existing row.
-          // Keep the approved reply edge continuous through a control inside the message.
-          // Reuse the adjacent cell's exact ink; never add a background to the row itself.
+          // Reuse the adjacent reply edge. If the code's button needs its own
+          // row, keep it inside the surface so it doesn't split the top inset.
           const edge = /^(?:\x1b\]133;[ABC]\x07)*(\x1b\[48[;:][\d;:]+m \x1b\[49m)/u.exec(row.line)?.[1] ?? "";
           const before = extra.get(b.row) ?? [];
-          before.push({line: edge, buttons: [button]}); extra.set(b.row, before);
+          if (span?.tone === "c") {
+            const left = edge + " ".repeat(Math.max(0,start - draw.visibleWidth(edge)));
+            before.push({line: left, buttons: [button], span: {...span,at:left.length}});
+          } else before.push({line: edge, buttons: [button]});
+          extra.set(b.row, before);
         }
       }
       const footer = position(reply);
       const decorated = extra.size ? rows.flatMap((row, i) => [...extra.get(i) ?? [], row]) : rows;
       if (buttons && footer.x >= 2) decorated.push({line: "", buttons: [footer]});
-      return {rows: decorated, group};
+      return {rows: decorated, group, paint: style?.paint};
     },
     dispose: clear,
   };
@@ -181,8 +193,9 @@ function decorate(node: Component, source: Source, draw: Drawing, ctx: Extension
   let native: readonly string[] | undefined, w = -1, shown = false, version: unknown, layout: Plan | undefined;
   let controls: Action[] = [], rendered: readonly string[] | undefined, ink: ReturnType<ReadStatus>[] = [], lastTheme: unknown;
   function render(width: number) {
-    source.before?.();
-    const lines = original.call(node, width), enabled = inline(), key = source.version?.();
+    const enabled = inline();
+    source.before?.(enabled);
+    const lines = original.call(node, width), key = source.version?.();
     if (lines !== native || w !== width || enabled !== shown || version !== key) {
       native = lines; shown = enabled; w = width; version = key;
       layout = source.plan(lines, width, enabled); rendered = undefined;
@@ -193,8 +206,9 @@ function decorate(node: Component, source: Source, draw: Drawing, ctx: Extension
     const states = controls.map(status);
     if (rendered && states.length === ink.length && states.every((s, i) => s === ink[i]) && theme === lastTheme) return rendered;
     lastTheme = theme; ink = states;
-    return rendered = layout.rows.map(({line, buttons}) => {
-      if (!buttons?.length) return line;
+    const paint = layout.paint;
+    return rendered = layout.rows.map(({line, buttons, span}) => {
+      if (!buttons?.length) return span && paint ? paint(line,span,width) : line;
       let column = buttons[0].x;
       const before = line ? draw.sliceByColumn(line, 0, column, true) : "";
       let out = before + " ".repeat(Math.max(0, column - draw.visibleWidth(before))) + (line ? "\x1b[0m" + closeLink : "");
@@ -203,7 +217,7 @@ function decorate(node: Component, source: Source, draw: Drawing, ctx: Extension
         out += " ".repeat(Math.max(0, b.x - column)) + actionInk(theme, label, s !== undefined) + " ".repeat(Math.max(0, b.end - b.x - draw.visibleWidth(label)));
         column = b.end;
       }
-      return out;
+      return span && paint ? paint(out,span,width) : out;
     });
   }
   function handle(e: TuiMouseEvent) {
@@ -228,7 +242,7 @@ function decorate(node: Component, source: Source, draw: Drawing, ctx: Extension
 }
 
 export function registerChatActions(pi: ExtensionAPI, host: Host, draw: Drawing,
-  writeImage: typeof copyChatImage = copyChatImage) {
+  writeImage: typeof copyChatImage = copyChatImage, blockStyle?: ChatBlockStyle) {
   let mounted: {ctx: ExtensionContext; choose(ctx: ExtensionContext): Promise<void>; closeViewer(): void; dispose(): void} | undefined;
   const stop = () => { mounted?.dispose(); mounted = undefined; };
   pi.on("session_shutdown", stop);
@@ -254,6 +268,7 @@ export function registerChatActions(pi: ExtensionAPI, host: Host, draw: Drawing,
     const items = new WeakMap<Component, NonNullable<ReturnType<typeof decorate>>>();
     const alive = () => !abort.signal.aborted && ctx.sessionManager.getSessionId() === session;
     const inline = () => alive() && tui.mode === "fullscreen" && Reflect.get(tui, "mouseEnabled") !== false;
+    const blockControls = {table: copyWidth(draw,"table"), code: copyWidth(draw,"code")};
     let viewer: (() => void) | undefined, opening = false, choosing = false;
     let feedback: {action: Action; state: CopyState} | undefined, timer: ReturnType<typeof setTimeout> | undefined;
     const status = (a: Action) => feedback?.action === a ? feedback.state : undefined;
@@ -294,7 +309,8 @@ export function registerChatActions(pi: ExtensionAPI, host: Host, draw: Drawing,
     function render(width: number) {
       for (const child of chat.children) {
         if (items.has(child)) continue;
-        const source = child instanceof host.AssistantMessageComponent ? replySource(child, draw)
+        const source = child instanceof host.AssistantMessageComponent
+          ? replySource(child, draw, buttons => blockStyle?.forTheme(ctx.ui.theme,buttons ? blockControls : undefined))
           : child instanceof host.ToolExecutionComponent ? toolSource(child, draw) : undefined;
         if (!source) continue;
         const active = decorate(child, source, draw, ctx, action => {
