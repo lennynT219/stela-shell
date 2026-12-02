@@ -101,13 +101,12 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     };
     void readQuota(request.signal, ctx).then(settle, () => settle({state:"unavailable"}));
   };
-  const toggle = (keyboard = false) => {
+  const toggle = () => {
     if (!view || !owner) return;
     clearGit(); cancelQuota(); stopQuotaTimer(); state.open = !state.open;
     if (state.open) loadQuota();
     else watchClosedQuota();
     view.refresh();
-    if (state.open && keyboard) view.focusList();
     if (state.open) stopGit = watchGit(owner.cwd, row => { state.git = row; host?.requestRender(); });
   };
   let displayRoute: ReturnType<typeof herdrRoute> = null;
@@ -140,7 +139,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
         toggle, question, canOpen, capabilities: () => capabilityLines(pi.getActiveTools(), ""),
         original: id => owns(ctx) && state.delivery?.id===id ? deliveryText(ctx.sessionManager.getBranch(),id) : undefined,
       });
-      if (state.open) view.refresh();
+      view.refresh();
       const widget = view.widget;
       return { ...widget, render(width) { watching?.sync(); return widget.render(width); } };
     });
@@ -179,7 +178,10 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     host?.requestRender();
   });
   pi.registerCommand("ss-activity", { description: "Abrir o cerrar el Panel de la sesión. Con el Panel enfocado, ? muestra la leyenda de Git y Brain.", handler: async (_args, ctx) => { if (owns(ctx)) toggle(); } });
-  pi.registerShortcut("alt+a", { description: "Abrir o cerrar el Panel", handler: async ctx => { if (owns(ctx)) toggle(true); } });
+  pi.registerShortcut("alt+a", { description: "Abrir o cerrar el Panel", handler: async ctx => { if (owns(ctx)) toggle(); } });
+  pi.registerShortcut("alt+o", { description: "Enfocar el Panel abierto · Esc vuelve al editor", handler: async ctx => {
+    if (owns(ctx)) view?.focusList();
+  } });
   pi.registerShortcut("alt+c", { description: "Plegar o desplegar Capacidades en el Panel abierto", handler: async ctx => {
     if (owns(ctx)) view?.toggleCapabilitiesFromEditor();
   } });
