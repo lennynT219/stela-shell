@@ -6,7 +6,7 @@ import type { Component, TUI } from "@earendil-works/pi-tui";
 import { activeState, REQUEST_TASKS, TASKS_EVENT, type TaskSignal } from "../activity-events.ts";
 import { readCodexQuota } from "./codex-quota.ts";
 import { createQuotaRefresh, type QuotaReader, type QuotaSource } from "./quota-refresh.ts";
-import { BRAIN_OBSERVED, type BrainSignal } from "../panel-observations.ts";
+import { BRAIN_OBSERVED, readPanelPrincipal, type BrainSignal } from "../panel-observations.ts";
 import { registerDeliveries, deliveryText, lastDelivery } from "./panel-delivery.ts";
 import { capabilityLines } from "./capabilities.ts";
 import { watchGit } from "./git-summary.ts";
@@ -63,11 +63,27 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   const resetDelivery = registerDeliveries(pi,owns,d => { state.delivery=d; if (state.open) host?.requestRender(); });
   let stopGit: (() => void) | undefined;
   const clearGit = () => { stopGit?.(); stopGit = undefined; state.git = undefined; };
-  const toggle = (keyboard = false) => {
+  let projectChecked = false, projectRequest: AbortController | undefined;
+  const cancelProject = () => { projectRequest?.abort(); projectRequest = undefined; };
+  const loadProject = () => {
+    const ctx = owner;
+    if (!ctx || projectChecked) return;
+    projectChecked = true;
+    const request = projectRequest = new AbortController();
+    const settle = (title?: string | null) => {
+      if (request !== projectRequest || !owns(ctx)) return;
+      projectRequest = undefined;
+      if (title === undefined) return;
+      state.project = title;
+      if (state.open) host?.requestRender();
+    };
+    void readPanelPrincipal(ctx, request.signal).then(settle, () => settle());
+  };
+  const toggle = () => {
     if (!view || !owner) return;
     clearGit(); state.open = !state.open; syncQuota();
+    if (state.open) loadProject();
     view.refresh();
-    if (state.open && keyboard) view.focusList();
     if (state.open) stopGit = watchGit(owner.cwd, row => { state.git = row; host?.requestRender(); });
   };
   let displayRoute: ReturnType<typeof herdrRoute> = null;
@@ -87,7 +103,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   const stopPeers = () => { const old = watching; watching = undefined; old?.close(); };
   const stop = (keepQuota = false) => {
     if (!keepQuota) quota.stop();
-    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); view?.dispose();
+    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); cancelProject(); projectChecked = false; view?.dispose();
     owner?.ui.setWidget(widgetKey, undefined); owner = undefined; host = view = undefined;
     state.name = state.delivery = state.lastClosed = state.memory = state.project = undefined;
     state.open = false; state.capabilitiesExpanded = false; state.tasks = []; state.launched = undefined; state.questions = []; jumping = false; session = "";
@@ -101,7 +117,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
         toggle, question, canOpen, capabilities: () => capabilityLines(pi.getActiveTools(), ""),
         original: id => owns(ctx) && state.delivery?.id===id ? deliveryText(ctx.sessionManager.getBranch(),id) : undefined,
       });
-      if (state.open) view.refresh();
+      view.refresh();
       const widget = view.widget;
       return { ...widget, render(width) { watching?.sync(); return widget.render(width); } };
     });
@@ -125,8 +141,9 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   pi.events.on(BRAIN_OBSERVED,(data:unknown)=>{
     const b=data as BrainSignal;
     if (!owner || !b || b.manager!==owner.sessionManager || b.session!==session || b.cwd!==owner.cwd) return;
-    if (b.kind==="project" && (b.value==null || typeof b.value==="string")) state.project=b.value;
-    else if (b.kind==="memory" && ["unknown","read","saved","verified","uncertain"].includes(b.value)) state.memory=b.value;
+    if (b.kind==="project" && (b.value==null || typeof b.value==="string")) {
+      cancelProject(); projectChecked = true; state.project=b.value;
+    } else if (b.kind==="memory" && ["unknown","read","saved","verified","uncertain"].includes(b.value)) state.memory=b.value;
     else return;
     if (state.open) host?.requestRender();
   });
@@ -141,7 +158,10 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     syncQuota(); host?.requestRender();
   });
   pi.registerCommand("ss-activity", { description: "Abrir o cerrar el Panel de la sesión. Con el Panel enfocado, ? muestra la leyenda de Git y Brain.", handler: async (_args, ctx) => { if (owns(ctx)) toggle(); } });
-  pi.registerShortcut("alt+a", { description: "Abrir o cerrar el Panel", handler: async ctx => { if (owns(ctx)) toggle(true); } });
+  pi.registerShortcut("alt+a", { description: "Abrir o cerrar el Panel", handler: async ctx => { if (owns(ctx)) toggle(); } });
+  pi.registerShortcut("alt+o", { description: "Enfocar el Panel abierto · Esc vuelve al editor", handler: async ctx => {
+    if (owns(ctx)) view?.focusList();
+  } });
   pi.registerShortcut("alt+c", { description: "Plegar o desplegar Capacidades en el Panel abierto", handler: async ctx => {
     if (owns(ctx)) view?.toggleCapabilitiesFromEditor();
   } });

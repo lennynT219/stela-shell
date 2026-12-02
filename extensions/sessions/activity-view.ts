@@ -11,7 +11,7 @@ type Host = TUI & {mode?:string; layoutRoot?:Component; setLayoutRoot?(c:Compone
 export const WIDE=112, RAIL=38;
 
 export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,actions:ViewActions) {
-  let previous:Component|undefined, split:Component|undefined, live=true;
+  let layout:{host:Host; base:Component; root:Component}|undefined, live=true;
   const p=sectionPainter(theme,draw);
   // This notice belongs to the editor, not the sectioned Panel; do not move it or borrow focus on render.
   function summary(width:number):PanelLine[] {
@@ -31,12 +31,15 @@ export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,a
   let lastRows:PanelLine[]=[], room=0, maxOffset=0;
   let cache:{detail:Detail;width:number;lines:string[]}|undefined, borrowed:Component|null=null;
   const release=()=>{
-    if (borrowed && [rail,widget].includes(tui.getFocusedComponent?.() as Component)) tui.setFocus(borrowed);
+    const from=borrowed, focus=tui.getFocusedComponent?.();
     borrowed=null;
+    if (!from || (focus!==rail && focus!==widget)) return false;
+    tui.setFocus(from);
+    return true;
   };
   const focusList=()=>{
     const from=tui.getFocusedComponent?.();
-    if (wantSheet() || !from || typeof (from as {getExpandedText?:unknown}).getExpandedText!=="function") return;
+    if (!live || !state.open || wantSheet() || !from || typeof (from as {getExpandedText?:unknown}).getExpandedText!=="function") return;
     borrowed=from; tui.setFocus(isDocked()?rail:widget); tui.requestRender();
   };
   const defaultKey=()=>state.tasks[0]?.id ?? (state.delivery ? `delivery:${state.delivery.id}` : actions.capabilities?"capabilities":"brain");
@@ -94,7 +97,11 @@ export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,a
     const key=(s:Parameters<NonNullable<Drawing["matchesKey"]>>[1])=>draw.matchesKey?.(data,s);
     if (key("alt+a")) actions.toggle();
     else if (key("alt+c")) toggleCaps();
-    else if (key("escape") || (detail&&key("left"))) { if (detail) back(); else actions.toggle(); }
+    else if (key("escape") || (detail&&key("left"))) {
+      if (detail) back();
+      else if (release()) tui.requestRender();
+      else actions.toggle();
+    }
     else if (key("alt+j") && state.questions[0]) actions.question(state.questions[0]);
     else if (data==="?" && !detail) showKey();
     else if (key("pageDown") || key("right")) scroll(room,true);
@@ -122,8 +129,39 @@ export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,a
     }};
   }
   const rail=surface(w=>panel(w,true),()=>true);
-  function undock() { if (split && tui.layoutRoot===split && previous) tui.setLayoutRoot?.(previous); previous=split=undefined; }
-  const isDocked=()=>!!split && tui.layoutRoot===split && tui.terminal.columns>=WIDE;
+  const renderer=()=>{
+    // Pi keeps the facade but replaces the concrete renderer on a mode switch.
+    const host=tui.valueOf() as Host;
+    return host?.mode==="fullscreen" && typeof host.setLayoutRoot==="function" ? host : undefined;
+  };
+  const superseded=new WeakSet<Host>();
+  const wantLayout=()=>live && state.open;
+  const ownsLayout=()=>!!layout && layout.host===renderer() && layout.host.layoutRoot===layout.root;
+  const isDocked=()=>ownsLayout() && tui.terminal.columns>=WIDE;
+  const unmount=()=>{
+    const mounted=layout; layout=undefined;
+    if (mounted && mounted.host.layoutRoot===mounted.root) mounted.host.setLayoutRoot?.(mounted.base);
+  };
+  const syncLayout=()=>{
+    const host=renderer();
+    if (layout && !ownsLayout()) {
+      // Don't wrap a third-party replacement again or unwrap a tree we no longer own.
+      if (host===layout.host) superseded.add(host);
+      unmount();
+    }
+    if (!wantLayout()) { unmount(); return; }
+    const base=host?.layoutRoot;
+    if (layout || !host || !base || typeof base.render!=="function" || superseded.has(host)) return;
+    const root=new draw.HStack([{component:base,basis:0,grow:1,minSize:1},
+      {component:rail,basis:RAIL,minSize:RAIL,shrink:0,visible:({width})=>live&&state.open&&width>=WIDE}],{gap:1});
+    layout={host,base,root}; host.setLayoutRoot?.(root);
+  };
+  const layoutChanged=()=>{
+    if (layout) return !wantLayout() || !ownsLayout();
+    if (!wantLayout()) return false;
+    const host=renderer();
+    return !!host?.layoutRoot && !superseded.has(host);
+  };
   const flat=surface(w=>panel(w,true),()=>true);
   let overlay:OverlayHandle|undefined, previousFocus:Component|null=null, scheduled=false;
   const sheet:Component={...flat,render(width){ const h=Math.max(1,tui.terminal.rows), lines=flat.render(width).slice(0,h); while (lines.length<h) lines.push(""); return lines; }};
@@ -141,8 +179,11 @@ export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,a
   };
   const inline=()=>state.open && !isDocked() && !wantSheet();
   const widget=surface(w=>{
-    if (state.open && !scheduled && (wantSheet()!==!!overlay || (overlay && tui.getFocusedComponent?.()!==sheet))) {
-      scheduled=true; queueMicrotask(()=>{scheduled=false;syncSheet();});
+    if (live && !scheduled && (layoutChanged() || (state.open && (wantSheet()!==!!overlay || (overlay && tui.getFocusedComponent?.()!==sheet))))) {
+      scheduled=true; queueMicrotask(()=>{
+        scheduled=false;
+        if (live) { syncLayout(); syncSheet(); }
+      });
     }
     return inline()?panel(w,false):summary(w);
   },inline);
@@ -150,14 +191,8 @@ export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,a
     toggleCapabilitiesFromEditor(){ const from=tui.getFocusedComponent?.(); if (typeof (from as {getExpandedText?:unknown}|null)?.getExpandedText==="function") toggleCaps(); },
     updateDetail(rows:TaskRow[]) { if (detail?.kind==="task") { const id=detail.task.id, task=rows.find(t=>t.id===id); if (task) detail={kind:"task",task}; } },
     refresh(){
-      if (!state.open) { release(); undock(); offset=detailOffset=0; detail=cache=selected=undefined; lastRows=[]; }
-      else if (!split && tui.mode==="fullscreen" && typeof tui.setLayoutRoot==="function" && typeof tui.layoutRoot?.render==="function") {
-        previous=tui.layoutRoot;
-        const dock:Component=new draw.HStack([{component:previous,basis:0,grow:1,minSize:1},
-          {component:rail,basis:RAIL,minSize:RAIL,shrink:0,visible:({width})=>live&&state.open&&tui.layoutRoot===dock&&width>=WIDE}],{gap:1});
-        split=dock; tui.setLayoutRoot(dock);
-      }
-      syncSheet(); tui.requestRender();
-    },dispose(){live=false;closeSheet();release();undock();cache=undefined;lastRows=[];},
+      if (!state.open) { release(); offset=detailOffset=0; detail=cache=selected=undefined; lastRows=[]; }
+      syncLayout(); syncSheet(); tui.requestRender();
+    },dispose(){live=false;closeSheet();release();unmount();cache=undefined;lastRows=[];},
   };
 }

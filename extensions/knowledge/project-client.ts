@@ -5,7 +5,7 @@ import { resolveExecutable, selectExecutable } from "../memory/executable.ts";
 import { parse, stringify, uuid, type ObjectValue, type Value } from "../memory/protocol.ts";
 import type { ProjectChoice } from "./project-menu.ts";
 
-export type ProjectOperation = "status" | "list" | "read" | "draft_context" | "preview_create" | "bind" | "create_and_bind" | "update_body";
+export type ProjectOperation = "status" | "principal_title" | "list" | "read" | "draft_context" | "preview_create" | "bind" | "create_and_bind" | "update_body";
 const DOCUMENT_BYTES = 512 * 1024;
 export type ProjectCall = (op: ProjectOperation, args: ObjectValue, signal: AbortSignal) => Promise<ObjectValue>;
 export const record = (value: unknown): value is ObjectValue => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -64,7 +64,8 @@ export function decodeProject(output: Uint8Array, requestId: string, op: Project
     return receipt;
   }
   if (typeof r.status === "string" && failures.has(r.status) && Object.hasOwn(r, "message")) {
-    if (!(exact(r, "status", "message") || (exact(r, "status", "message", "reason") && bounded(r.reason, 4096))) || !bounded(r.message, 4096)) return invalid();
+    if (!(exact(r, "status", "message") || (exact(r, "status", "message", "reason") && bounded(r.reason, 4096))) || !bounded(r.message, 4096) ||
+        (op === "principal_title" && r.status === "unbound")) return invalid();
     if (op === "preview_create" && r.status === "invalid" && r.reason === "INVALID_PROJECT_FILENAME") {
       return { status: "invalid", reason: r.reason };
     }
@@ -74,6 +75,9 @@ export function decodeProject(output: Uint8Array, requestId: string, op: Project
     if (!exact(r, "status", "binding", "allow_write", "principal", "expected") || !baseline(r.expected) || typeof r.allow_write !== "boolean" ||
         !["unified", "legacy", "none"].includes(String(r.binding)) ||
         !(r.status === "unbound" && r.principal === null && r.allow_write === false || r.status === "found" && project(r.principal) && r.binding !== "none")) return invalid();
+  } else if (op === "principal_title") {
+    if (!(r.status === "found" && exact(r, "status", "title") && display(r.title, 256) ||
+          r.status === "unbound" && exact(r, "status"))) return invalid();
   } else if (op === "list") {
     if (!exact(r, "status", "projects") || r.status !== "listed" || !Array.isArray(r.projects) || r.projects.length > 1024 ||
         !r.projects.every(project) || new Set(r.projects.map(p => p.project_id)).size !== r.projects.length) return invalid();
