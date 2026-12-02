@@ -95,7 +95,8 @@ export function sectionList(s:PanelState,n:number,p:ReturnType<typeof sectionPai
     tasks.push({text:p.fg("muted",prefix)+p.clip(plain(last.label),n-p.cells(prefix+" ✦ "+end))+" ✦ "+p.fg(last.state==="failed"?"error":"muted",end)});
   }
   sections.push(tasks);
-  if (s.quota) sections.push([p.heading("Uso · Codex"),...quotaLines(s.quota,undefined,"Ventana").map(text=>({text:p.fg("muted",text.replace(/^Codex · /u,""))}))]);
+  const quota = s.quota;
+  if (quota) sections.push([p.heading("Uso · Codex"),...quotaLines(quota,undefined,"Ventana").map(text=>({text:p.fg("muted",text.replace(/^Codex · /u,""))}))]);
   if (a.capabilities) sections.push([{text:p.bold(`${s.capabilitiesExpanded?"▾":"▸"} Capacidades`),key:"capabilities",action:a.toggleCaps},
     ...(s.capabilitiesExpanded?a.capabilities().map(text=>({text:p.fg("muted",text)})):[])]);
   return p.blocks(sections);

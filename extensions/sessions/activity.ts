@@ -4,7 +4,8 @@ import { delimiter, isAbsolute } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Component, TUI } from "@earendil-works/pi-tui";
 import { activeState, REQUEST_TASKS, TASKS_EVENT, type TaskSignal } from "../activity-events.ts";
-import { readCodexQuota, type ObservedQuota, type QuotaRead } from "./codex-quota.ts";
+import { readCodexQuota } from "./codex-quota.ts";
+import { createQuotaRefresh, type QuotaReader, type QuotaSource } from "./quota-refresh.ts";
 import { BRAIN_OBSERVED, type BrainSignal } from "../panel-observations.ts";
 import { registerDeliveries, deliveryText, lastDelivery } from "./panel-delivery.ts";
 import { capabilityLines } from "./capabilities.ts";
@@ -48,64 +49,23 @@ async function attach(tui: TUI, address: string, signal: AbortSignal) {
     });
   } finally { if (!signal.aborted) { tui.start(); tui.requestRender(true); } }
 }
-const QUOTA_PREVIEW_AGE = 5 * 60_000;
-const quotaScope = (m: ExtensionContext["model"]) => [m?.provider,m?.api,m?.id,m?.baseUrl].join("\0");
-
-export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDialog: (c: Component) => boolean, dependencies = { route: herdrRoute, check: checkTerminal, attach }, readQuota: (signal: AbortSignal, ctx: ExtensionContext) => Promise<QuotaRead> = readCodexQuota) {
+export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDialog: (c: Component) => boolean,
+  dependencies = { route: herdrRoute, check: checkTerminal, attach }, readQuota: QuotaReader = readCodexQuota,
+  selectQuota: (ctx: ExtensionContext, panelOpen: boolean) => QuotaSource | undefined = (_ctx, open) => open ? "cli" : undefined) {
   let owner: ExtensionContext | undefined, session = "", host: TUI | undefined;
   let view: ReturnType<typeof activityView> | undefined, watching: ReturnType<typeof watchQuestions> | undefined;
   let lifetime = new AbortController(), jumping = false;
-  const state: ViewState = { open: false, tasks: [], questions: [] };
+  const quota = createQuotaRefresh(readQuota, () => host?.requestRender());
+  const state: ViewState = { open: false, tasks: [], questions: [],
+    get quota() { return this.open && owner ? quota.panel(owner) : undefined; } };
+  const syncQuota = () => { if (owner) quota.select(owner,selectQuota(owner,state.open)); };
   const owns = (ctx: ExtensionContext) => ctx.mode === "tui" && owner?.sessionManager === ctx.sessionManager && owner.cwd === ctx.cwd && session === ctx.sessionManager.getSessionId();
   const resetDelivery = registerDeliveries(pi,owns,d => { state.delivery=d; if (state.open) host?.requestRender(); });
   let stopGit: (() => void) | undefined;
   const clearGit = () => { stopGit?.(); stopGit = undefined; state.git = undefined; };
-  let quotaRequest: AbortController | undefined, quotaTimer: NodeJS.Timeout | undefined;
-  let recentQuota: { result: ObservedQuota; scope: string; expires: number } | undefined;
-  const stopQuotaTimer = () => { clearTimeout(quotaTimer); quotaTimer = undefined; };
-  const forgetQuota = () => { stopQuotaTimer(); recentQuota = undefined; };
-  const cancelQuota = () => { quotaRequest?.abort(); quotaRequest = undefined; state.quota = undefined; };
-  const freshQuota = (ctx: ExtensionContext) => recentQuota && owns(ctx) && recentQuota.expires > Date.now() &&
-    recentQuota.scope === quotaScope(ctx.model) ? recentQuota : undefined;
-  const validateQuota = (ctx: ExtensionContext) => {
-    const snapshot = freshQuota(ctx);
-    try { if (snapshot?.result.matchesLogin()) return snapshot; } catch { /* no identity established */ }
-    forgetQuota(); return undefined;
-  };
-  const watchClosedQuota = () => {
-    const ctx = owner;
-    if (!ctx || state.open || !recentQuota) return;
-    const snapshot = validateQuota(ctx);
-    if (!snapshot) { host?.requestRender(); return; }
-    // Only a local credential comparison while this short-lived reading is reusable.
-    // Never resolve/refresh OAuth or ask Codex to update the footer.
-    quotaTimer = setTimeout(watchClosedQuota,Math.max(1,Math.min(5_000,snapshot.expires-Date.now())));
-    quotaTimer.unref();
-  };
-  const loadQuota = () => {
-    const ctx = owner;
-    if (!ctx) return;
-    const scope = quotaScope(ctx.model), request = quotaRequest = new AbortController();
-    state.quota = validateQuota(ctx)?.result.quota ?? {state:"loading"};
-    const settle = (result: QuotaRead) => {
-      if (request !== quotaRequest || !state.open || !owns(ctx)) return;
-      quotaRequest = undefined;
-      if ("quota" in result) {
-        if (scope === quotaScope(ctx.model)) {
-          state.quota = result.quota;
-          const expires = Math.min(Date.now()+QUOTA_PREVIEW_AGE,...result.quota.windows.map(w=>w.reset ? w.reset*1000 : Infinity));
-          recentQuota = {result,scope,expires};
-        } else { state.quota = {state:"unavailable"}; forgetQuota(); }
-      } else { state.quota = result; forgetQuota(); }
-      host?.requestRender();
-    };
-    void readQuota(request.signal, ctx).then(settle, () => settle({state:"unavailable"}));
-  };
   const toggle = (keyboard = false) => {
     if (!view || !owner) return;
-    clearGit(); cancelQuota(); stopQuotaTimer(); state.open = !state.open;
-    if (state.open) loadQuota();
-    else watchClosedQuota();
+    clearGit(); state.open = !state.open; syncQuota();
     view.refresh();
     if (state.open && keyboard) view.focusList();
     if (state.open) stopGit = watchGit(owner.cwd, row => { state.git = row; host?.requestRender(); });
@@ -125,14 +85,15 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     finally { if (lifetime.signal === signal) jumping = false; }
   };
   const stopPeers = () => { const old = watching; watching = undefined; old?.close(); };
-  const stop = () => {
-    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); cancelQuota(); forgetQuota(); view?.dispose();
+  const stop = (keepQuota = false) => {
+    if (!keepQuota) quota.stop();
+    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); view?.dispose();
     owner?.ui.setWidget(widgetKey, undefined); owner = undefined; host = view = undefined;
     state.name = state.delivery = state.lastClosed = state.memory = state.project = undefined;
     state.open = false; state.capabilitiesExpanded = false; state.tasks = []; state.launched = undefined; state.questions = []; jumping = false; session = "";
   };
-  const start = (_event: unknown, ctx: ExtensionContext) => {
-    stop(); if (ctx.mode !== "tui") return;
+  const start = (ctx: ExtensionContext, keepQuota = false) => {
+    stop(keepQuota); if (ctx.mode !== "tui") return;
     owner = ctx; session = ctx.sessionManager.getSessionId(); lifetime = new AbortController(); displayRoute = dependencies.route();
     state.name = ctx.sessionManager.getSessionName(); state.delivery = lastDelivery(ctx.sessionManager.getBranch());
     ctx.ui.setWidget(widgetKey, (tui, theme) => {
@@ -144,6 +105,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
       const widget = view.widget;
       return { ...widget, render(width) { watching?.sync(); return widget.render(width); } };
     });
+    syncQuota();
     pi.events.emit(REQUEST_TASKS, undefined);
   };
   pi.events.on(TASKS_EVENT, (data: unknown) => {
@@ -169,14 +131,14 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     if (state.open) host?.requestRender();
   });
   pi.on("session_info_changed",(_e,ctx)=>{ if (owns(ctx)) { state.name=ctx.sessionManager.getSessionName(); if (state.open) host?.requestRender(); } });
-  pi.on("session_start", start); pi.on("session_tree", start); pi.on("session_shutdown", stop);
-  pi.on("model_select", (e, ctx) => {
+  pi.on("session_start", (_e,ctx) => start(ctx));
+  // Navigation rebuilds the Panel, but doesn't change the account or restart
+  // the Pi reader when this is still the same session and model.
+  pi.on("session_tree", (_e,ctx) => start(ctx,owns(ctx)));
+  pi.on("session_shutdown", () => stop());
+  pi.on("model_select", (_e, ctx) => {
     if (!owns(ctx)) return;
-    forgetQuota();
-    if (state.open && (e.model.provider === "openai-codex" || e.previousModel?.provider === "openai-codex")) {
-      cancelQuota(); loadQuota();
-    }
-    host?.requestRender();
+    syncQuota(); host?.requestRender();
   });
   pi.registerCommand("ss-activity", { description: "Abrir o cerrar el Panel de la sesión. Con el Panel enfocado, ? muestra la leyenda de Git y Brain.", handler: async (_args, ctx) => { if (owns(ctx)) toggle(); } });
   pi.registerShortcut("alt+a", { description: "Abrir o cerrar el Panel", handler: async ctx => { if (owns(ctx)) toggle(true); } });
@@ -186,7 +148,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   pi.registerShortcut("alt+j", { description: "Ver la pregunta pendiente en la sesión de origen", handler: async ctx => { if (owns(ctx)) await question(state.questions[0]); } });
   return {
     toggle,
-    footerQuota: (ctx: ExtensionContext) => state.open ? undefined : freshQuota(ctx)?.result.quota,
+    footerQuota: (ctx: ExtensionContext) => !state.open && owns(ctx) ? quota.footer(ctx) : undefined,
     active: (ctx: ExtensionContext) => owns(ctx) && !!view,
     bind(ctx: ExtensionContext, transport: SessionTransport) {
       stopPeers(); if (!owns(ctx) || !transport.questionFor) return;

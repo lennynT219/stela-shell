@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import type { Component, TUI } from "@earendil-works/pi-tui";
 import { isCardIconFrameObserver } from "../blocks/card-icons.ts";
 import { footerQuotaWindow, type Quota } from "./codex-quota.ts";
-import { footerMeter, footerPlain, footerText, paintFooter, type FooterPart } from "./footer-meter.ts";
+import { footerMeter, footerPlain, footerText, paintFooter, type FooterPart, type MeterColors } from "./footer-meter.ts";
 
 type FocusHost = TUI & { getFocusedComponent?(): Component | null };
 export interface EditorCaption {
@@ -35,12 +35,12 @@ const measure = (parts: readonly FooterPart[], space: LineSpace) => space.cells(
 const separate = (details: readonly FooterPart[], separator: string) => details.flatMap(d=>[footerText(separator),d]);
 
 function fitCore(context: readonly FooterPart[], cost: string, model: string, details: readonly FooterPart[],
-  space: LineSpace, wideOnly = false): FooterPart[] | undefined {
+  space: LineSpace, wideOnly = false, keepModel = false): FooterPart[] | undefined {
   const modelWidth = space.cells(model), contextWidth = measure(context,space);
   for (const [costGap,modelGap,detailGap] of wideOnly ? gaps.slice(0,1) : gaps) {
     const lead=footerText(costGap+cost+modelGap), tail=separate(details,detailGap);
     const room=space.width-contextWidth-space.cells(lead.text)-measure(tail,space);
-    if (room >= (modelGap===divider ? modelWidth : Math.min(modelWidth,5))) {
+    if (room >= (keepModel || modelGap===divider ? modelWidth : Math.min(modelWidth,5))) {
       return [...context,lead,footerText(room>=modelWidth ? model : clip(model,room,space),"model"),...tail];
     }
   }
@@ -70,19 +70,27 @@ export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineW
   const { context, cost, model, effort, speed }=fields;
   const pct=context===undefined ? "—" : `${context}%`, plain=[footerText(`Ctx ${pct}`)];
   const details=[...(effort ? [footerText(effort,"effort")] : []),...(speed ? [footerText(speed,"speed")] : [])];
-  const fitted = (size:number, wideOnly=false) => {
-    const label=context!==undefined && size ? [footerText("Ctx "),footerMeter(context,size),footerText(" "+pct)] : plain;
-    return fitCore(label,cost,model,details,space,wideOnly);
-  };
+  const contextParts = (size: number) => context!==undefined && size ? [footerText("Ctx "),footerMeter(context,size),footerText(" "+pct)] : plain;
+  const fitted = (size: number, wideOnly = false) => fitCore(contextParts(size),cost,model,details,space,wideOnly);
   const core=fitted(8,true) ?? (context===undefined ? undefined : fitted(4) ?? fitted(2)) ?? fitted(0);
   if (!core) return narrowCore(plain,cost,model,details,space);
   const window=footerQuotaWindow(fields.quota);
   if (!window) return core;
   const used=measure(core,space), limit=used<=inlineWidth ? Math.min(inlineWidth,space.width) : space.width;
-  const lead=footerText(divider+window.label+" "), end=footerText(` ${window.used}%`);
-  for (const size of [8,4]) {
-    const group=[lead,footerMeter(window.used,size),end];
-    if (used+measure(group,space)<=limit) return [...core,...group];
+  const end = footerText(` ${window.used}%`);
+  const group = (gap: string, size: number) => [footerText(gap+window.label+" "),footerMeter(window.used,size),end];
+  for (const parts of [group(divider,8),group(divider,4),group(" │ ",4),group(" │ ",2)]) {
+    if (used+measure(parts,space)<=limit) return [...core,...parts];
+  }
+  // Spend padding and unused meter cells before hiding the value. Keep exactly
+  // the same model label and a docked row's bound beside Stela.
+  const label = core.find(p=>p.ink==="model")?.text;
+  const meter = core.find(p=>p.ink==="meter")?.text.length ?? 0;
+  if (!label) return core;
+  for (const size of meter ? [8,4,2].filter(n=>n<=meter) : [0]) for (const length of [4,2]) {
+    const parts = group(" │ ",length), available = limit-measure(parts,space);
+    const compact = fitCore(contextParts(size),cost,label,details,{...space,width:available},false,true);
+    if (compact) return [...compact,...parts];
   }
   return core;
 }
@@ -90,7 +98,7 @@ export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineW
 export function registerUsageFooter(pi: ExtensionAPI, truncate: Truncate,
   requestedSpeed: (ctx: ExtensionContext) => string | undefined = () => undefined,
   cells: (text: string) => number = text => text.length,
-  observedQuota: (ctx: ExtensionContext) => Quota | undefined = () => undefined): EditorCaption {
+  observedQuota: (ctx: ExtensionContext) => Quota | undefined = () => undefined, meterColors?: MeterColors): EditorCaption {
   // The editor and native footer are different Pi components. Let one owner draw the line,
   // never bleed graphics into a sibling. Both ask the same focus predicate, in any render order.
   const editors = new WeakMap<Component, () => boolean>();
@@ -121,7 +129,7 @@ export function registerUsageFooter(pi: ExtensionAPI, truncate: Truncate,
         // Read the effective level on every render: changing it doesn't require a new message.
         const fields = {context,cost:amount,model:id,effort:model?.reasoning ? ctx.thinkingLevel ?? "—" : undefined,
           speed:requestedSpeed(ctx),quota:observedQuota(ctx)};
-        return paintFooter(layoutUsageFooter(fields,{width,cells,truncate},inlineWidth),theme);
+        return paintFooter(layoutUsageFooter(fields,{width,cells,truncate},inlineWidth),theme,meterColors);
       };
       const footer: Component & { dispose(): void } = {
         invalidate() { key = undefined; },
