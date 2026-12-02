@@ -5,7 +5,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import type { Component, TUI } from "@earendil-works/pi-tui";
 import { activeState, REQUEST_TASKS, TASKS_EVENT, type TaskSignal } from "../activity-events.ts";
 import { readCodexQuota, type ObservedQuota, type QuotaRead } from "./codex-quota.ts";
-import { BRAIN_OBSERVED, type BrainSignal } from "../panel-observations.ts";
+import { BRAIN_OBSERVED, readPanelPrincipal, type BrainSignal } from "../panel-observations.ts";
 import { registerDeliveries, deliveryText, lastDelivery } from "./panel-delivery.ts";
 import { capabilityLines } from "./capabilities.ts";
 import { watchGit } from "./git-summary.ts";
@@ -60,6 +60,22 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   const resetDelivery = registerDeliveries(pi,owns,d => { state.delivery=d; if (state.open) host?.requestRender(); });
   let stopGit: (() => void) | undefined;
   const clearGit = () => { stopGit?.(); stopGit = undefined; state.git = undefined; };
+  let projectChecked = false, projectRequest: AbortController | undefined;
+  const cancelProject = () => { projectRequest?.abort(); projectRequest = undefined; };
+  const loadProject = () => {
+    const ctx = owner;
+    if (!ctx || projectChecked) return;
+    projectChecked = true;
+    const request = projectRequest = new AbortController();
+    const settle = (title?: string | null) => {
+      if (request !== projectRequest || !owns(ctx)) return;
+      projectRequest = undefined;
+      if (title === undefined) return;
+      state.project = title;
+      if (state.open) host?.requestRender();
+    };
+    void readPanelPrincipal(ctx, request.signal).then(settle, () => settle());
+  };
   let quotaRequest: AbortController | undefined, quotaTimer: NodeJS.Timeout | undefined;
   let recentQuota: { result: ObservedQuota; scope: string; expires: number } | undefined;
   const stopQuotaTimer = () => { clearTimeout(quotaTimer); quotaTimer = undefined; };
@@ -104,7 +120,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   const toggle = () => {
     if (!view || !owner) return;
     clearGit(); cancelQuota(); stopQuotaTimer(); state.open = !state.open;
-    if (state.open) loadQuota();
+    if (state.open) { loadProject(); loadQuota(); }
     else watchClosedQuota();
     view.refresh();
     if (state.open) stopGit = watchGit(owner.cwd, row => { state.git = row; host?.requestRender(); });
@@ -125,7 +141,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   };
   const stopPeers = () => { const old = watching; watching = undefined; old?.close(); };
   const stop = () => {
-    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); cancelQuota(); forgetQuota(); view?.dispose();
+    lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); cancelQuota(); forgetQuota(); cancelProject(); projectChecked = false; view?.dispose();
     owner?.ui.setWidget(widgetKey, undefined); owner = undefined; host = view = undefined;
     state.name = state.delivery = state.lastClosed = state.memory = state.project = undefined;
     state.open = false; state.capabilitiesExpanded = false; state.tasks = []; state.launched = undefined; state.questions = []; jumping = false; session = "";
@@ -162,8 +178,9 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   pi.events.on(BRAIN_OBSERVED,(data:unknown)=>{
     const b=data as BrainSignal;
     if (!owner || !b || b.manager!==owner.sessionManager || b.session!==session || b.cwd!==owner.cwd) return;
-    if (b.kind==="project" && (b.value==null || typeof b.value==="string")) state.project=b.value;
-    else if (b.kind==="memory" && ["unknown","read","saved","verified","uncertain"].includes(b.value)) state.memory=b.value;
+    if (b.kind==="project" && (b.value==null || typeof b.value==="string")) {
+      cancelProject(); projectChecked = true; state.project=b.value;
+    } else if (b.kind==="memory" && ["unknown","read","saved","verified","uncertain"].includes(b.value)) state.memory=b.value;
     else return;
     if (state.open) host?.requestRender();
   });

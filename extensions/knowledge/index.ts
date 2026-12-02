@@ -3,7 +3,7 @@ import { KnowledgeAccess } from "./access.ts";
 import { short } from "../blocks/families.ts";
 import { NOTE_BYTES, resolveScope, writing, type Call, type Operation } from "./client.ts";
 import { stringify, uuid, type ObjectValue } from "../memory/protocol.ts";
-import { observeBrain } from "../panel-observations.ts";
+import { observeBrain, registerPanelPrincipalReader } from "../panel-observations.ts";
 import { projectClient } from "./project-client.ts";
 import { registerProjectCommands, visibleProjects } from "./project-commands.ts";
 import { sourcesPreference, type SourcePreference } from "./sources.ts";
@@ -49,15 +49,33 @@ export function registerKnowledge(pi: ExtensionAPI, deps: Dependencies = {}) {
     }
   };
   let menu: AbortController | undefined;
+  let stopPanelReader: (() => void) | undefined;
   let owner: { manager: ExtensionContext["sessionManager"]; id: string; cwd: string } | undefined;
   const clearScope = () => { generation++; scope = undefined; project = undefined; seen.clear(); titles.clear(); listed = false; };
   const stop = () => {
     menu?.abort(); owner = undefined;
+    stopPanelReader?.(); stopPanelReader = undefined;
     access.stop(); clearScope();
   };
   const start = (_event: unknown, ctx: ExtensionContext) => {
     stop(); access.start(ctx);
-    owner = { manager: ctx.sessionManager, id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd };
+    const selected = owner = { manager: ctx.sessionManager, id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd };
+    if (ctx.mode !== "tui" || !ctx.hasUI) return;
+    const lifetime = new AbortController();
+    const remove = registerPanelPrincipalReader(ctx, async (candidate, signal) => {
+      const request = AbortSignal.any([signal, lifetime.signal]);
+      const allowed = () => !request.aborted && !menu && owner === selected && candidate.sessionManager === selected.manager &&
+        candidate.cwd === selected.cwd && candidate.sessionManager.getSessionId() === selected.id &&
+        candidate.isProjectTrusted() && pi.getActiveTools().includes("ss_knowledge_list");
+      if (!allowed()) return;
+      const client = projects(selected.cwd);
+      if (!client.valid() || !allowed()) return;
+      const result = await client.call("principal_title", {}, request);
+      if (!allowed() || !client.valid()) return;
+      if (result.status === "found" && typeof result.title === "string") return result.title;
+      if (result.status === "unbound") return null;
+    });
+    stopPanelReader = () => { remove(); lifetime.abort(); };
   };
   pi.on("session_start", start);
   pi.on("session_tree", start);
