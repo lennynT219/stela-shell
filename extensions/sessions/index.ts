@@ -8,6 +8,9 @@ import { registerSpeed } from "./codex-speed.ts";
 import { registerUsageFooter } from "./usage-footer.ts";
 import { registerCommandSearch } from "./command-search.ts";
 import { registerTurnHint } from "./turn-hint.ts";
+import { mountEditorQueue } from "./editor-queue.ts";
+import { registerCompactionNotices } from "./compaction-notices.ts";
+import { mountCompactionTranscript } from "./compaction-summary.ts";
 import { registerWriteScope } from "./write-scope.ts";
 import type { OpenTransport, SessionTransport } from "./protocol.ts";
 import { openPrimaryActivity, type ActivityOwner } from "../primary-activity.ts";
@@ -263,7 +266,14 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
   registerWriteScope(pi, getAgentDir);
   const speed = registerSpeed(pi, readStoredCredential);
   registerCommandSearch(pi);
-  registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth);
+  registerCompactionNotices(pi, host.InteractiveMode);
+  const turnHint = registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth, (tui, theme) => {
+    const keys = drawing.getKeybindings();
+    const detachQueue = mountEditorQueue(tui, host, drawing, theme, () => keys.getKeys("app.message.dequeue")[0]);
+    const detachCompaction = mountCompactionTranscript(tui, host.CompactionSummaryMessageComponent, drawing, () => theme,
+      () => keys.getKeys("app.tools.expand")[0]);
+    return () => { detachQueue?.(); detachCompaction?.(); };
+  });
   const { registerActivity } = await import("./activity.ts");
   const panel = registerActivity(pi, { HStack, truncateToWidth, matchesKey: drawing.matchesKey, wrap: drawing.wrapTextWithAnsi,
     width: drawing.visibleWidth, edge: theme => panelReplyEdge(theme,drawing) },
@@ -271,6 +281,6 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
     undefined, (signal, ctx, source) => source === "pi" ? readPiQuota(ctx, readStoredCredential, signal) : readCodexQuota(signal), quotaSource);
   const caption = registerUsageFooter(pi, truncateToWidth, speed, drawing.visibleWidth, panel.footerQuota, drawing);
   const { registerPanelEditor } = await import("./panel-editor.ts");
-  registerPanelEditor(pi, CustomEditor, drawing, panel.toggle, caption);
+  registerPanelEditor(pi, CustomEditor, drawing, panel.toggle, caption, turnHint);
   registerSessions(pi, { profile: getAgentDir(), text: (content) => new Text(content, 0, 0), incomingRenderer: familyMessage("sessions",drawing), panel });
 }

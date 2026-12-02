@@ -2,6 +2,9 @@ import type { CustomEditor, ExtensionAPI, Theme } from "@earendil-works/pi-codin
 import type { TUI, TuiMouseEvent } from "@earendil-works/pi-tui";
 import type { EditorCaption } from "./usage-footer.ts";
 import type { Frame } from "./mascot-sequences.ts";
+import type { TurnHint } from "./turn-hint.ts";
+import { compactionEditorRows } from "./compaction-notices.ts";
+import { editorNoticeRows, noticeInk } from "./editor-notice-style.ts";
 import { observeToolFaces } from "./mascot-tool-calls.ts";
 
 type Paint = Pick<typeof import("@earendil-works/pi-tui"), "Image" | "getCapabilities" | "getCellDimensions" | "decodeKittyPrintable" | "colorToOkhsl" | "okhslColor" | "backgroundAnsi" | "stripTerminalSequences" | "visibleWidth" | "CURSOR_MARKER" | "renderFakeCursor">;
@@ -26,6 +29,9 @@ function surfaceInk(theme: Theme, draw: Paint) {
 }
 
 const PORTRAIT_COLS = 8, PORTRAIT_ROWS = 4;
+// Pi uses one right-padding cell for the cursor at the end of a full line.
+const TEXT_INSET = 2;
+const EMPTY_HINTS = ["Escribe un mensaje…", "Escribe…"];
 const PANEL_LABEL = " [Panel] ";
 // Eight graphics columns and the existing one-cell inset at the right edge.
 const LANE = " ".repeat(PORTRAIT_COLS + 1);
@@ -58,7 +64,7 @@ function draftSurface(body: string[], width: number, control: Control | undefine
 
 /** Dock the Panel button beside Pi's editor; Pi still owns the text, wrapping, cursor and history. */
 export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor, draw: Paint, toggle: () => void,
-  caption?: EditorCaption) {
+  caption?: EditorCaption, turnHint?: TurnHint) {
   const mountToolFaces = observeToolFaces(pi);
   pi.on("session_start", async (_event, ctx) => {
     // Don't displace an independently installed editor; the shortcut and command remain available.
@@ -83,6 +89,10 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
       const editor = new class extends Base {
         private readonly art = new Map<Frame, Control>();
         private cellKey = "";
+        setPaddingX(padding: number) {
+          // Pi copies its settings into the custom editor at mount and on updates.
+          super.setPaddingX(Number.isFinite(padding) ? Math.max(TEXT_INSET, padding) : TEXT_INSET);
+        }
         handleInput(data: string) {
           const first = terminalText && !faces?.working && !this.getText().length;
           terminalText = false;
@@ -108,7 +118,14 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
         private pressedAt?: Hit;
         private bottom = "";
         private frameWidth?: number;
+        private hiddenAbove = 0;
+        private nativeIndicator?: Parameters<CustomEditor["setWorkingStatusIndicator"]>[0];
+        setWorkingStatusIndicator(indicator: Parameters<CustomEditor["setWorkingStatusIndicator"]>[0]) {
+          super.setWorkingStatusIndicator(indicator);
+          this.nativeIndicator = indicator;
+        }
         protected renderTopBorder(width:number, hidden:number) {
+          this.hiddenAbove = hidden;
           return super.renderTopBorder(this.frameWidth ?? width, hidden);
         }
         protected renderBottomBorder(width:number, hidden:number) {
@@ -141,7 +158,13 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
           const usage = caption?.line(this, width, draftWidth);
           if (border < 0) { alarm?.plan(); return usage === undefined ? native : [...native, usage]; }
           const visible = (line: string) => !!draw.stripTerminalSequences(line).trim();
-          const head = visible(native[0]) ? [native[0]] : [], tail = visible(this.bottom) ? [this.bottom] : [];
+          const compacting = this.nativeIndicator?.kind === "compaction";
+          const compact = compacting ? compactionEditorRows(this.nativeIndicator, this.hiddenAbove, width, ctx.ui.theme, draw,
+            kb.getKeys("app.interrupt")[0], tui.terminal.rows >= 18 && this.focused && !tui.hasOverlay() &&
+              !this.disableSubmit && !this.isShowingAutocomplete()) : undefined;
+          const head = compact ?? editorNoticeRows(visible(native[0]) ? native[0] : undefined,
+            compacting ? [] : turnHint?.forEditor(ctx, tui, this) ?? [], width, ctx.ui.theme, draw);
+          const tail = visible(this.bottom) ? [this.bottom] : [];
           const draft = native.slice(1, border).map(line => line + gutter), menu = fullMenu ?? native.slice(border + 1);
           const ink = useSurface ? surfaceInk(ctx.ui.theme, draw) : "";
           const moment = graphic && clock && clock.at(performance.now(), !faces?.working && this.getText().length > 0, !!faces?.working, faces?.visible);
@@ -149,6 +172,20 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
             { graphic: false, rows: 1, marks: [ctx.ui.theme.fg("accent", PANEL_LABEL)] } : undefined;
           const covered = !!tui.hasActiveSelection?.() || tui.hasOverlay();
           const surface = draftSurface(draft, width, control, safeImageRow, covered);
+          if (!covered && !this.disableSubmit && !this.isShowingAutocomplete() && draft.length === 1 && this.getText() === "") {
+            const y = surface.pad;
+            const inset = Math.min(this.getPaddingX(), Math.max(0, Math.floor((draftWidth - 1) / 2)));
+            const right = Math.min(draftWidth, surface.hit?.y === y ? surface.hit.x : width);
+            const hint = EMPTY_HINTS.find(s => draw.visibleWidth(s) <= right - 2 * inset - 1);
+            // Keep Pi's real and drawn cursor, and only replace blank cells after it.
+            // Do this after laying out Stela so the hint doesn't move the control.
+            const prefix = " ".repeat(inset) + (this.focused ? draw.CURSOR_MARKER : "") + cursorOpen + " " + cursorClose;
+            const cells = hint ? draw.visibleWidth(hint) : 0;
+            const row = surface.lines[y];
+            if (hint && row.startsWith(prefix + " ".repeat(cells))) {
+              surface.lines[y] = prefix + noticeInk(ctx.ui.theme, "muted", hint) + row.slice(prefix.length + cells);
+            }
+          }
           alarm?.plan(moment && surface.hit && !covered ? moment.next : undefined);
           const body = surface.lines.map((line, i) => ink && i < surface.lines.length - surface.spill ? `${ink}${line}\x1b[49m` : line);
           let below: string[] = [];
@@ -181,7 +218,7 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
             return super.handleMouse({ ...e, y, width: e.y >= menuY ? layout.width : layout.draftWidth, height: nativeHeight });
           return e.type === "click" && e.button === "left" ? { handled: true, focus: true } : undefined;
         }
-      }(tui,theme,kb,{embedWorkingStatus:true});
+      }(tui,theme,kb,{embedWorkingStatus:true,paddingX:TEXT_INSET});
       // An extension can also call setEditorText/pasteToEditor. Only a foreground terminal dispatch
       // that actually inserts the first text wakes Stela. Never retain, modify or consume keystrokes.
       if (motion) offInput = ctx.ui.onTerminalInput(data => {
@@ -193,6 +230,7 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
             .some(key => kb.matches(data, key))) terminalText = false;
         if (terminalText) queueMicrotask(() => { terminalText = false; });
       });
+      turnHint?.attach(editor);
       caption?.attach(editor, () => imagesEnabled && draw.getCapabilities().images === "kitty" && !tui.hasOverlay() && !editor.isShowingAutocomplete());
       return editor;
     });
