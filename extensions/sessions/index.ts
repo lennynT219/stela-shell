@@ -263,16 +263,19 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
   registerBlocks(pi,{ ...drawing, highlightCode, getLanguageFromPath });
   const { registerChatColors, panelReplyEdge } = await import("./chat-colors.ts");
   registerChatColors(pi, host, drawing);
+  const { registerChatActions } = await import("./chat-actions.ts");
+  const mountChatActions = registerChatActions(pi, host, drawing);
   registerWriteScope(pi, getAgentDir);
   const speed = registerSpeed(pi, readStoredCredential);
   registerCommandSearch(pi);
   registerCompactionNotices(pi, host.InteractiveMode);
-  const turnHint = registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth, (tui, theme) => {
+  const turnHint = registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth, (tui, theme, ctx) => {
     const keys = drawing.getKeybindings();
     const detachQueue = mountEditorQueue(tui, host, drawing, theme, () => keys.getKeys("app.message.dequeue")[0]);
     const detachCompaction = mountCompactionTranscript(tui, host.CompactionSummaryMessageComponent, drawing, () => theme,
       () => keys.getKeys("app.tools.expand")[0]);
-    return () => { detachQueue?.(); detachCompaction?.(); };
+    const detachActions = mountChatActions(tui, ctx);
+    return () => { detachActions?.(); detachQueue?.(); detachCompaction?.(); };
   });
   const { registerActivity } = await import("./activity.ts");
   const panel = registerActivity(pi, { HStack, truncateToWidth, matchesKey: drawing.matchesKey, wrap: drawing.wrapTextWithAnsi,

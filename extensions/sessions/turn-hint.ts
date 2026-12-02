@@ -6,7 +6,7 @@ type Action = "tui.input.submit" | "app.message.followUp";
 
 /** Advise the currently focused editor, without owning its input or either queue. */
 export function registerTurnHint(pi: ExtensionAPI, Editor: typeof CustomEditor, keys: (action: Action) => readonly string[],
-  fit: (line: string, width: number) => string, mountQueue?: (tui: TUI, theme: Theme) => (() => void) | undefined) {
+  fit: (line: string, width: number) => string, mountSurfaces?: (tui: TUI, theme: Theme, ctx: ExtensionContext) => (() => void) | undefined) {
   const inline = new WeakSet<CustomEditor>();
   const hints = (ctx: ExtensionContext, theme: Theme, editor: Component | null | undefined) => {
     if (ctx.isIdle() || !(editor instanceof Editor) || editor.disableSubmit || editor.isShowingAutocomplete()) return [];
@@ -21,7 +21,7 @@ export function registerTurnHint(pi: ExtensionAPI, Editor: typeof CustomEditor, 
   pi.on("session_start", (_event, ctx) => {
     if (ctx.mode !== "tui") return;
     ctx.ui.setWidget("ss-turn-hint", (tui, theme) => {
-      const dispose = mountQueue?.(tui, theme);
+      const dispose = mountSurfaces?.(tui, theme, ctx);
       return {
         dispose,
         invalidate() {},
