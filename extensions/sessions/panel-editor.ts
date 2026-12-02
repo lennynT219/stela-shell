@@ -138,7 +138,7 @@ export function registerPanelEditor(pi: ExtensionAPI, Base: typeof CustomEditor,
             if (end >= 0) fullMenu = wide.slice(end + 1);
           }
           const native = this.nativeRows(draftWidth, width), border = native.indexOf("", 1);
-          const usage = caption?.line(this, width);
+          const usage = caption?.line(this, width, draftWidth);
           if (border < 0) { alarm?.plan(); return usage === undefined ? native : [...native, usage]; }
           const visible = (line: string) => !!draw.stripTerminalSequences(line).trim();
           const head = visible(native[0]) ? [native[0]] : [], tail = visible(this.bottom) ? [this.bottom] : [];

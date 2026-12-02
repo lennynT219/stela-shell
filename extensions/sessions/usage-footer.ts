@@ -1,11 +1,13 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Component, TUI } from "@earendil-works/pi-tui";
 import { isCardIconFrameObserver } from "../blocks/card-icons.ts";
+import { footerQuotaWindow, type Quota } from "./codex-quota.ts";
+import { footerMeter, footerPlain, footerText, paintFooter, type FooterPart } from "./footer-meter.ts";
 
 type FocusHost = TUI & { getFocusedComponent?(): Component | null };
 export interface EditorCaption {
   attach(editor: Component, wantsCaption: () => boolean): void;
-  line(editor: Component, width: number): string | undefined;
+  line(editor: Component, width: number, inlineWidth?: number): string | undefined;
 }
 
 type Entry = ReturnType<ExtensionContext["sessionManager"]["getEntries"]>[number];
@@ -24,12 +26,75 @@ export function recordedUSD(entries: readonly Entry[]): number | undefined {
   return Number.isFinite(sum) ? sum : undefined;
 }
 
-export function registerUsageFooter(pi: ExtensionAPI, truncate: (s:string,w:number) => string,
-  requestedSpeed: (ctx: ExtensionContext) => string | undefined = () => undefined): EditorCaption {
+type Truncate = (text: string, width: number, ellipsis?: string) => string;
+interface LineSpace { width: number; cells(text: string): number; truncate: Truncate }
+const divider = "  │  ", dot = " · ";
+const gaps = [[dot,divider,dot],[dot," │ ",dot],[dot," │ ","·"],["·"," │ ","·"]] as const;
+const clip = (s: string, width: number, space: LineSpace) => space.truncate(s,width,"…").replaceAll("\x1b[0m","");
+const measure = (parts: readonly FooterPart[], space: LineSpace) => space.cells(footerPlain(parts));
+const separate = (details: readonly FooterPart[], separator: string) => details.flatMap(d=>[footerText(separator),d]);
+
+function fitCore(context: readonly FooterPart[], cost: string, model: string, details: readonly FooterPart[],
+  space: LineSpace, wideOnly = false): FooterPart[] | undefined {
+  const modelWidth = space.cells(model), contextWidth = measure(context,space);
+  for (const [costGap,modelGap,detailGap] of wideOnly ? gaps.slice(0,1) : gaps) {
+    const lead=footerText(costGap+cost+modelGap), tail=separate(details,detailGap);
+    const room=space.width-contextWidth-space.cells(lead.text)-measure(tail,space);
+    if (room >= (modelGap===divider ? modelWidth : Math.min(modelWidth,5))) {
+      return [...context,lead,footerText(room>=modelWidth ? model : clip(model,room,space),"model"),...tail];
+    }
+  }
+}
+
+function narrowCore(context: readonly FooterPart[], cost: string, model: string, details: readonly FooterPart[], space: LineSpace): FooterPart[] {
+  if (space.width<=0) return [];
+  const base=[...context,footerText(`·${cost}`)], tail=separate(details,"·");
+  const room=space.width-measure([...base,footerText(" │ "),...tail],space);
+  if (room>0) return [...base,footerText(" │ "),footerText(clip(model,room,space),"model"),...tail];
+  if (room===0 && details.length) return [...base,footerText(" │ "),...tail.slice(1)];
+  return [footerText(clip(footerPlain([...base,...tail]),space.width,space))];
+}
+
+export function formatUsageLine(context: string, cost: string, model: string, details: readonly string[],
+  width: number, cells: LineSpace["cells"], truncate: Truncate): string {
+  const parts=[footerText(context)], levels=details.map(s=>footerText(s)), space={width,cells,truncate};
+  return footerPlain(fitCore(parts,cost,model,levels,space) ?? narrowCore(parts,cost,model,levels,space));
+}
+
+interface UsageFields {
+  context?: number; cost: string; model: string; effort?: string; speed?: string; quota?: Quota;
+}
+
+/** Fit the numeric footer first. The optional quota can use only the space left over. */
+export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineWidth = space.width): FooterPart[] {
+  const { context, cost, model, effort, speed }=fields;
+  const pct=context===undefined ? "—" : `${context}%`, plain=[footerText(`Ctx ${pct}`)];
+  const details=[...(effort ? [footerText(effort,"effort")] : []),...(speed ? [footerText(speed,"speed")] : [])];
+  const fitted = (size:number, wideOnly=false) => {
+    const label=context!==undefined && size ? [footerText("Ctx "),footerMeter(context,size),footerText(" "+pct)] : plain;
+    return fitCore(label,cost,model,details,space,wideOnly);
+  };
+  const core=fitted(8,true) ?? (context===undefined ? undefined : fitted(4) ?? fitted(2)) ?? fitted(0);
+  if (!core) return narrowCore(plain,cost,model,details,space);
+  const window=footerQuotaWindow(fields.quota);
+  if (!window) return core;
+  const used=measure(core,space), limit=used<=inlineWidth ? Math.min(inlineWidth,space.width) : space.width;
+  const lead=footerText(divider+window.label+" "), end=footerText(` ${window.used}%`);
+  for (const size of [8,4]) {
+    const group=[lead,footerMeter(window.used,size),end];
+    if (used+measure(group,space)<=limit) return [...core,...group];
+  }
+  return core;
+}
+
+export function registerUsageFooter(pi: ExtensionAPI, truncate: Truncate,
+  requestedSpeed: (ctx: ExtensionContext) => string | undefined = () => undefined,
+  cells: (text: string) => number = text => text.length,
+  observedQuota: (ctx: ExtensionContext) => Quota | undefined = () => undefined): EditorCaption {
   // The editor and native footer are different Pi components. Let one owner draw the line,
   // never bleed graphics into a sibling. Both ask the same focus predicate, in any render order.
   const editors = new WeakMap<Component, () => boolean>();
-  let mounted: { host: FocusHost; footer: Component; format(width: number): string } | undefined;
+  let mounted: { host: FocusHost; footer: Component; format(width: number, inlineWidth?: number): string } | undefined;
   const owner = (host: FocusHost, footer: Component) => {
     const focus = host.getFocusedComponent?.();
     if (!focus || !editors.get(focus)?.()) return undefined;
@@ -42,22 +107,21 @@ export function registerUsageFooter(pi: ExtensionAPI, truncate: (s:string,w:numb
   pi.on("session_start", (_e, ctx) => {
     if (ctx.mode !== "tui") return;
     ctx.ui.setFooter((host, theme) => {
-      let key: string | undefined, prefix = "";
-      const format = (width: number) => {
+      let key: string | undefined, context: number | undefined, amount = "";
+      const format = (width: number, inlineWidth = width) => {
         const sm = ctx.sessionManager, model = ctx.model;
         const next = JSON.stringify([sm.getSessionId(), sm.getLeafId(), model?.provider, model?.id, model?.contextWindow]);
         if (key !== next) {
           const pct = ctx.getContextUsage()?.percent, cost = recordedUSD(sm.getEntries());
-          prefix = `Ctx ${typeof pct === "number" && Number.isFinite(pct) && pct >= 0 ? `${Math.round(pct)}%` : "—"} · ${cost === undefined ? "—" : `US$${cost.toFixed(2)}`} · `;
+          context = typeof pct === "number" && Number.isFinite(pct) && pct >= 0 ? Math.round(pct) : undefined;
+          amount = cost === undefined ? "—" : `US$${cost.toFixed(2)}`;
           key = next;
         }
         const id = model?.id.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu," ").trim() || "—";
         // Read the effective level on every render: changing it doesn't require a new message.
-        const speed = requestedSpeed(ctx);
-        const suffix = (model?.reasoning ? ` · ${ctx.thinkingLevel ?? "—"}` : "") + (speed ? ` · ${speed}` : "");
-        const room = width - prefix.length - suffix.length;
-        const line = room > 0 ? prefix + truncate(id, room) + suffix : prefix + id + suffix;
-        return theme.fg("dim", truncate(line, width));
+        const fields = {context,cost:amount,model:id,effort:model?.reasoning ? ctx.thinkingLevel ?? "—" : undefined,
+          speed:requestedSpeed(ctx),quota:observedQuota(ctx)};
+        return paintFooter(layoutUsageFooter(fields,{width,cells,truncate},inlineWidth),theme);
       };
       const footer: Component & { dispose(): void } = {
         invalidate() { key = undefined; },
@@ -70,6 +134,6 @@ export function registerUsageFooter(pi: ExtensionAPI, truncate: (s:string,w:numb
   });
   return {
     attach(editor, wantsCaption) { editors.set(editor, wantsCaption); },
-    line(editor, width) { return mounted && owner(mounted.host, mounted.footer) === editor ? mounted.format(width) : undefined; },
+    line(editor, width, inlineWidth) { return mounted && owner(mounted.host, mounted.footer) === editor ? mounted.format(width,inlineWidth) : undefined; },
   };
 }
