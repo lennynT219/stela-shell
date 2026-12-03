@@ -24,7 +24,7 @@ pub struct Store {
     pub id: String,
     descriptor: Descriptor,
 }
-fn info(handle: HANDLE, directory: bool) -> Result<BY_HANDLE_FILE_INFORMATION> {
+pub(crate) fn info(handle: HANDLE, directory: bool) -> Result<BY_HANDLE_FILE_INFORMATION> {
     unsafe {
         let mut data: BY_HANDLE_FILE_INFORMATION = zeroed();
         check(GetFileInformationByHandle(handle, &mut data))?;
@@ -48,6 +48,22 @@ fn relative(
     descriptor: Option<&Descriptor>,
     writing: bool,
 ) -> Result<Handle> {
+    relative_optional(parent, name, directory, disposition, descriptor, writing)?.ok_or_else(|| {
+        format!(
+            "State handle open failed ({:08x})",
+            STATUS_OBJECT_NAME_NOT_FOUND as u32
+        )
+    })
+}
+
+pub(crate) fn relative_optional(
+    parent: HANDLE,
+    name: &str,
+    directory: bool,
+    disposition: u32,
+    descriptor: Option<&Descriptor>,
+    writing: bool,
+) -> Result<Option<Handle>> {
     if name.is_empty()
         || name.contains(['\\', '/', ':', '\0'])
         || name == "."
@@ -101,10 +117,13 @@ fn relative(
             null(),
             0,
         );
+        if result == STATUS_OBJECT_NAME_NOT_FOUND && disposition == FILE_OPEN {
+            return Ok(None);
+        }
         if result < 0 {
             return Err(format!("State handle open failed ({:08x})", result as u32));
         }
-        Handle::new(handle)
+        Handle::new(handle).map(Some)
     }
 }
 fn digest(input: &[u8]) -> Result<String> {
@@ -131,95 +150,99 @@ fn digest(input: &[u8]) -> Result<String> {
         Ok(bytes[..16].iter().map(|b| format!("{b:02x}")).collect())
     }
 }
+pub(crate) fn final_path(handle: HANDLE) -> Result<String> {
+    let mut path = vec![0u16; 32768];
+    let n = unsafe { GetFinalPathNameByHandleW(handle, path.as_mut_ptr(), path.len() as u32, 0) }
+        as usize;
+    if n == 0 || n >= path.len() {
+        return Err("Canonical profile lookup failed".into());
+    }
+    String::from_utf16(&path[..n]).map_err(|_| "Invalid canonical profile".into())
+}
+
+pub(crate) fn profile_handles(profile: &str, sid: &str) -> Result<(Vec<Handle>, FILE_ID_INFO)> {
+    let mut components = Path::new(profile).components();
+    let drive = match components.next() {
+        Some(Component::Prefix(p)) => match p.kind() {
+            Prefix::Disk(d) | Prefix::VerbatimDisk(d) => d,
+            _ => return Err("Only local drive profiles are supported".into()),
+        },
+        _ => return Err("Profile must be an absolute local path".into()),
+    };
+    if components.next() != Some(Component::RootDir) {
+        return Err("Profile must be absolute".into());
+    }
+    let volume = wide(&format!("{}:\\", drive as char))?;
+    let root = unsafe {
+        if GetDriveTypeW(volume.as_ptr()) != 3 {
+            return Err("Profile must be on a fixed local volume".into());
+        }
+        Handle::new(CreateFileW(
+            volume.as_ptr(),
+            READ_CONTROL | FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            null_mut(),
+        ))?
+    };
+    info(root.0, true)?;
+    validate(root.0, sid, false)?;
+    let mut ancestors = vec![root];
+    for component in components {
+        let name = match component {
+            Component::Normal(n) => n.to_str().ok_or("Invalid profile encoding")?,
+            _ => return Err("Unsafe profile component".into()),
+        };
+        let opened = relative(
+            ancestors.last().unwrap().0,
+            name,
+            true,
+            FILE_OPEN,
+            None,
+            false,
+        )?;
+        info(opened.0, true)?;
+        validate(opened.0, sid, false)?;
+        ancestors.push(opened);
+    }
+    if ancestors.len() < 2 {
+        return Err("A volume root is not a session profile".into());
+    }
+    let profile_handle = ancestors.last().unwrap().0;
+    let mut identity: FILE_ID_INFO = unsafe { zeroed() };
+    unsafe {
+        let mut flags = 0;
+        check(GetVolumeInformationByHandleW(
+            profile_handle,
+            null_mut(),
+            0,
+            null_mut(),
+            null_mut(),
+            &mut flags,
+            null_mut(),
+            0,
+        ))?;
+        if flags & FILE_PERSISTENT_ACLS == 0 {
+            return Err("Profile filesystem has no persistent ACLs".into());
+        }
+        check(GetFileInformationByHandleEx(
+            profile_handle,
+            FileIdInfo,
+            (&mut identity as *mut FILE_ID_INFO).cast(),
+            size_of::<FILE_ID_INFO>() as u32,
+        ))?;
+    }
+    Ok((ancestors, identity))
+}
+
 impl Store {
     pub fn open(profile: &str, activation: &str, sid: String) -> Result<Self> {
         id(activation.as_bytes())?;
-        let path = Path::new(profile);
-        let mut components = path.components();
-        let drive = match components.next() {
-            Some(Component::Prefix(p)) => match p.kind() {
-                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => d,
-                _ => return Err("Only local drive profiles are supported".into()),
-            },
-            _ => return Err("Profile must be an absolute local path".into()),
-        };
-        if components.next() != Some(Component::RootDir) {
-            return Err("Profile must be absolute".into());
-        }
-        let volume = wide(&format!("{}:\\", drive as char))?;
-        let mut ancestors = Vec::new();
-        unsafe {
-            if GetDriveTypeW(volume.as_ptr()) != 3 {
-                return Err("Profile must be on a fixed local volume".into());
-            }
-            let root = Handle::new(CreateFileW(
-                volume.as_ptr(),
-                READ_CONTROL | FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
-                null(),
-                OPEN_EXISTING,
-                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-                null_mut(),
-            ))?;
-            info(root.0, true)?;
-            validate(root.0, &sid, false)?;
-            ancestors.push(root);
-        }
-        for component in components {
-            let name = match component {
-                Component::Normal(n) => n.to_str().ok_or("Invalid profile encoding")?,
-                _ => return Err("Unsafe profile component".into()),
-            };
-            let opened = relative(
-                ancestors.last().unwrap().0,
-                name,
-                true,
-                FILE_OPEN,
-                None,
-                false,
-            )?;
-            info(opened.0, true)?;
-            validate(opened.0, &sid, false)?;
-            ancestors.push(opened);
-        }
-        if ancestors.len() < 2 {
-            return Err("A volume root is not a session profile".into());
-        }
+        let (ancestors, identity) = profile_handles(profile, &sid)?;
         let profile_handle = ancestors.last().unwrap().0;
-        let mut identity: FILE_ID_INFO = unsafe { zeroed() };
-        let mut final_path = vec![0u16; 32768];
-        unsafe {
-            let mut flags = 0;
-            check(GetVolumeInformationByHandleW(
-                profile_handle,
-                null_mut(),
-                0,
-                null_mut(),
-                null_mut(),
-                &mut flags,
-                null_mut(),
-                0,
-            ))?;
-            if flags & FILE_PERSISTENT_ACLS == 0 {
-                return Err("Profile filesystem has no persistent ACLs".into());
-            }
-            check(GetFileInformationByHandleEx(
-                profile_handle,
-                FileIdInfo,
-                (&mut identity as *mut FILE_ID_INFO).cast(),
-                size_of::<FILE_ID_INFO>() as u32,
-            ))?;
-            let n = GetFinalPathNameByHandleW(
-                profile_handle,
-                final_path.as_mut_ptr(),
-                final_path.len() as u32,
-                0,
-            ) as usize;
-            if n == 0 || n >= final_path.len() {
-                return Err("Canonical profile lookup failed".into());
-            }
-            final_path.truncate(n);
-        }
+        let canonical = final_path(profile_handle)?;
         let mut key = sid.as_bytes().to_vec();
         key.extend(identity.VolumeSerialNumber.to_le_bytes());
         key.extend(identity.FileId.Identifier);
@@ -235,7 +258,6 @@ impl Store {
         )?;
         info(root.0, true)?;
         validate(root.0, &sid, true)?;
-        let canonical = String::from_utf16(&final_path).map_err(|_| "Invalid canonical profile")?;
         Ok(Self {
             _ancestors: ancestors,
             root,
@@ -319,72 +341,72 @@ impl Store {
     }
     pub fn ids(&self) -> Result<Vec<String>> {
         validate(self.root.0, &self.sid, true)?;
-        let mut buffer = vec![0usize; 8192 / size_of::<usize>()];
-        let mut result = Vec::new();
-        let mut count = 0;
-        let mut class = FileIdBothDirectoryRestartInfo;
-        loop {
-            unsafe {
-                if GetFileInformationByHandleEx(
-                    self.root.0,
-                    class,
-                    buffer.as_mut_ptr().cast(),
-                    8192,
-                ) == 0
+        Ok(directory_names(
+            self.root.0,
+            "Presence scan limit reached; review stale records manually",
+        )?
+        .into_iter()
+        .filter_map(|name| {
+            name.strip_suffix(".json")
+                .filter(|value| id(value.as_bytes()).is_ok() && *value != self.id)
+                .map(str::to_owned)
+        })
+        .collect())
+    }
+}
+
+pub(crate) fn directory_names(root: HANDLE, limit_diagnostic: &str) -> Result<Vec<String>> {
+    let mut buffer = vec![0usize; 8192 / size_of::<usize>()];
+    let mut result = Vec::new();
+    let mut class = FileIdBothDirectoryRestartInfo;
+    loop {
+        unsafe {
+            if GetFileInformationByHandleEx(root, class, buffer.as_mut_ptr().cast(), 8192) == 0 {
+                if GetLastError() == ERROR_NO_MORE_FILES {
+                    break;
+                }
+                return Err("State enumeration failed".into());
+            }
+            class = FileIdBothDirectoryInfo;
+            let mut offset = 0usize;
+            loop {
+                if offset + size_of::<FILE_ID_BOTH_DIR_INFO>() > 8192 {
+                    return Err("Invalid directory result".into());
+                }
+                let raw = buffer
+                    .as_ptr()
+                    .cast::<u8>()
+                    .add(offset)
+                    .cast::<FILE_ID_BOTH_DIR_INFO>();
+                let length = (*raw).FileNameLength as usize;
+                if length % 2 != 0
+                    || offset + offset_of!(FILE_ID_BOTH_DIR_INFO, FileName) + length > 8192
                 {
-                    if GetLastError() == ERROR_NO_MORE_FILES {
-                        break;
-                    }
-                    return Err("State enumeration failed".into());
+                    return Err("Invalid directory name".into());
                 }
-                class = FileIdBothDirectoryInfo;
-                let mut offset = 0usize;
-                loop {
-                    if offset + size_of::<FILE_ID_BOTH_DIR_INFO>() > 8192 {
-                        return Err("Invalid directory result".into());
+                let name = String::from_utf16(std::slice::from_raw_parts(
+                    (*raw).FileName.as_ptr(),
+                    length / 2,
+                ))
+                .map_err(|_| "Invalid directory name")?;
+                if name != "." && name != ".." {
+                    if result.len() >= 128 {
+                        return Err(limit_diagnostic.into());
                     }
-                    let raw = buffer
-                        .as_ptr()
-                        .cast::<u8>()
-                        .add(offset)
-                        .cast::<FILE_ID_BOTH_DIR_INFO>();
-                    let length = (*raw).FileNameLength as usize;
-                    if length % 2 != 0
-                        || offset + offset_of!(FILE_ID_BOTH_DIR_INFO, FileName) + length > 8192
-                    {
-                        return Err("Invalid directory name".into());
-                    }
-                    let name = String::from_utf16(std::slice::from_raw_parts(
-                        (*raw).FileName.as_ptr(),
-                        length / 2,
-                    ))
-                    .map_err(|_| "Invalid directory name")?;
-                    if name != "." && name != ".." {
-                        count += 1;
-                        if count > 128 {
-                            return Err(
-                                "Presence scan limit reached; review stale records manually".into(),
-                            );
-                        }
-                        if let Some(value) = name.strip_suffix(".json") {
-                            if id(value.as_bytes()).is_ok() && value != self.id {
-                                result.push(value.into());
-                            }
-                        }
-                    }
-                    let next = (*raw).NextEntryOffset as usize;
-                    if next == 0 {
-                        break;
-                    }
-                    if next < size_of::<FILE_ID_BOTH_DIR_INFO>() || offset + next >= 8192 {
-                        return Err("Invalid directory offset".into());
-                    }
-                    offset += next;
+                    result.push(name);
                 }
+                let next = (*raw).NextEntryOffset as usize;
+                if next == 0 {
+                    break;
+                }
+                if next < size_of::<FILE_ID_BOTH_DIR_INFO>() || offset + next >= 8192 {
+                    return Err("Invalid directory offset".into());
+                }
+                offset += next;
             }
         }
-        Ok(result)
     }
+    Ok(result)
 }
 impl Drop for Store {
     fn drop(&mut self) {
@@ -402,9 +424,9 @@ impl Drop for Store {
         }
     }
 }
-struct Lock(HANDLE);
+pub(crate) struct Lock(HANDLE);
 impl Lock {
-    fn new(file: HANDLE, exclusive: bool) -> Result<Self> {
+    pub(crate) fn new(file: HANDLE, exclusive: bool) -> Result<Self> {
         let mut overlap: OVERLAPPED = unsafe { zeroed() };
         unsafe {
             check(LockFileEx(

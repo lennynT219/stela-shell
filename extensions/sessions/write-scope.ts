@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { checkedWindowsPath, windowsDirectory, windowsTarget, withinWindows, windowsRuleFiles, WindowsRulesError, type WindowsLocation } from "./write-scope-windows.ts";
 
 const clean = (s: string) => s.length > 0 && s.length <= 4096 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s);
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -38,9 +39,10 @@ export function targetOf(cwd: string, raw: unknown): string {
 
 type Rule = { file: string } | { directory: string; suffix: string };
 const display = (r: Rule) => "file" in r ? `Archivo: ${r.file}` : `Patrón: ${join(r.directory, "*" + r.suffix)}`;
-function candidates(file: string): Rule[] {
-  const suffix = extname(file);
-  return [{ file }, ...(!/[?*\[\]{}\\]/.test(dirname(file)) && /^\.[\p{L}\d_-]{1,24}$/u.test(suffix) ? [{directory: dirname(file), suffix}] : [])];
+function candidates(file: string, windows = false): Rule[] {
+  const suffix = extname(file), directory = dirname(file);
+  const spelling = windows ? directory.replaceAll("\\", "/") : directory;
+  return [{ file }, ...(!/[?*\[\]{}\\]/.test(spelling) && /^\.[\p{L}\d_-]{1,24}$/u.test(suffix) ? [{ directory, suffix }] : [])];
 }
 
 // One private record per allowed scope. Add without overwriting (including concurrent additions);
@@ -84,9 +86,58 @@ function rules(profile: string, project: string) {
   };
 }
 
+function windowsRules(profile: string, project: WindowsLocation, signal?: AbortSignal) {
+  const base = join(profile, "ss-write-rules");
+  const io = windowsRuleFiles(profile, digest(JSON.stringify([project.path, project.identity])), signal);
+  const unpack = (key: string, bytes: Buffer): Rule => {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const value = JSON.parse(text) as Record<string, unknown> | null;
+    requireSafe(value && typeof value === "object" && !Array.isArray(value) && digest(text) === key);
+    const { file, directory, suffix } = value;
+    let rule: Rule;
+    if (typeof file === "string" && checkedWindowsPath(file) === file) rule = { file };
+    else {
+      requireSafe(typeof directory === "string" && checkedWindowsPath(directory) === directory &&
+        typeof suffix === "string" && /^\.[\p{L}\d_-]{1,24}$/u.test(suffix));
+      rule = { directory, suffix };
+    }
+    requireSafe(bytes.equals(Buffer.from(JSON.stringify(rule))));
+    return rule;
+  };
+  const mutate = (op: "add" | "remove", rule: Rule) => {
+    const text = JSON.stringify(rule);
+    return io[op](digest(text), Buffer.from(text));
+  };
+  return { base,
+    async allows(file: string) {
+      const keys = candidates(file, true).map(r => digest(JSON.stringify(r)));
+      const values = await io.read(keys);
+      return values.map((v, i) => v.length ? unpack(keys[i], v) : undefined).some(Boolean);
+    },
+    async list() { return (await io.list()).map(r => unpack(r.id, r.bytes)); },
+    add(rule: Rule) {
+      requireSafe(!withinWindows(project.path.toUpperCase(), base.toUpperCase()));
+      return mutate("add", rule);
+    },
+    remove: (rule: Rule) => mutate("remove", rule),
+  };
+}
+
 export function registerWriteScope(pi: ExtensionAPI, profile: () => string) {
-  // POSIX path/ownership semantics; do not claim coverage on other platforms.
-  if (process.platform !== "linux") return;
+  const windows = process.platform === "win32";
+  if (!windows && process.platform !== "linux") return;
+  const contains = windows ? withinWindows : within;
+  const directory = (p: string): WindowsLocation => windows ? windowsDirectory(p) : { path: realpathSync.native(p), identity: "" };
+  const targetFor = (cwd: string, raw: unknown): WindowsLocation => windows ? windowsTarget(cwd, raw) : { path: targetOf(cwd, raw), identity: "" };
+  const same = (a: WindowsLocation, b: WindowsLocation) => a.path === b.path && a.identity === b.identity;
+  function scopeOf(cwd: string, signal?: AbortSignal) {
+    const project = directory(cwd), selectedProfile = windows ? directory(profile()) : undefined;
+    const store = selectedProfile ? windowsRules(selectedProfile.path, project, signal) : rules(profile(), project.path);
+    return { project, store, current: (currentCwd: string) => same(project, directory(currentCwd)) &&
+      (!selectedProfile || same(selectedProfile, directory(profile()))) };
+  }
+  // Reserve the rule directory even when an alternative casing could name it on Windows.
+  const isRulePath = (base: string, target: string) => windows ? withinWindows(base.toUpperCase(), target.toUpperCase()) : within(base,target);
   pi.on("before_agent_start", event => ({ systemPrompt: `${event.systemPrompt}\nStelaShell: use edit or write for external file edits. Never switch to shell, another tool or another session to bypass a location decision. Remembered rules apply only to the reviewed file tools, not to shell commands or other permissions.` }));
   let generation = 0, prompt = false;
   const invalidate = () => { generation++; };
@@ -96,10 +147,12 @@ export function registerWriteScope(pi: ExtensionAPI, profile: () => string) {
     const deny = (reason:string) => ({block:true as const, reason});
     const start = generation, raw = event.input.path;
     try {
-      const project = realpathSync.native(ctx.cwd), target = targetOf(ctx.cwd, raw), store = rules(profile(),project);
-      requireSafe(!within(store.base,target));
-      const current = () => start===generation && !ctx.signal?.aborted && realpathSync.native(ctx.cwd)===project && targetOf(ctx.cwd, raw)===target;
-      if (!within(project,target) && !store.allows(target)) {
+      const scope = scopeOf(ctx.cwd, ctx.signal), { project, store } = scope;
+      const location = targetFor(ctx.cwd, raw), target = location.path;
+      requireSafe(!isRulePath(store.base, target));
+      const current = () => start===generation && !ctx.signal?.aborted && scope.current(ctx.cwd) && same(location, targetFor(ctx.cwd, raw));
+      if (!contains(project.path, target) && !(await store.allows(target))) {
+        requireSafe(current());
         if (prompt || ctx.mode !== "tui" || !ctx.hasUI) return deny("Se requiere permiso en la terminal para escribir fuera del proyecto.");
         prompt = true;
         try {
@@ -108,26 +161,30 @@ export function registerWriteScope(pi: ExtensionAPI, profile: () => string) {
           if (choice !== once && choice !== remember) return deny("Escritura externa no autorizada.");
           requireSafe(current());
           if (choice === remember) {
-            const opts = candidates(target), labels = opts.map(display);
-            const pick = await ctx.ui.select(`Recordar para ${project}\n${labels.join("\n")}\nSolo edit y write, hasta revocar con /ss-permissions`, [cancel,...labels], {signal:ctx.signal});
+            const opts = candidates(target, windows), labels = opts.map(display);
+            const pick = await ctx.ui.select(`Recordar para ${project.path}\n${labels.join("\n")}\nSolo edit y write, hasta revocar con /ss-permissions`, [cancel,...labels], {signal:ctx.signal});
             const rule = opts.find(r => display(r)===pick);
             if (!rule) return deny("No se guardó ningún permiso.");
-            requireSafe(current()); store.add(rule);
+            requireSafe(current()); await store.add(rule);
           }
         } finally { prompt=false; }
       }
       requireSafe(current()); event.input.path = target; // Native execution uses the reviewed canonical name.
-    } catch { return deny("No se pudo verificar el destino o el permiso de escritura. Operación bloqueada."); }
+    } catch (error) { return deny(error instanceof WindowsRulesError ? error.message : "No se pudo verificar el destino o el permiso de escritura. Operación bloqueada."); }
   });
   pi.registerCommand("ss-permissions", {description:"Ver y revocar permisos de escritura externa de esta carpeta", async handler(_args,ctx) {
     if (ctx.mode!=="tui" || !ctx.hasUI || prompt) return;
     prompt=true; const start=generation;
     try {
-      const project=realpathSync.native(ctx.cwd), store=rules(profile(),project), items=store.list();
+      const scope = scopeOf(ctx.cwd, ctx.signal), { project, store } = scope, items = await store.list();
+      if (start!==generation || ctx.signal?.aborted || !scope.current(ctx.cwd)) return;
       if (!items.length) { ctx.ui.notify("Sin permisos de escritura recordados para esta carpeta.","info"); return; }
-      const pick=await ctx.ui.select(`Revocar un permiso de ${project}`, ["Cancelar",...items.map(display)]);
-      const rule=items.find(r=>display(r)===pick);
-      if (rule && start===generation && realpathSync.native(ctx.cwd)===project) { store.remove(rule); ctx.ui.notify("Permiso revocado.","info"); }
-    } catch { ctx.ui.notify("No se pudo verificar la regla.","warning"); } finally { prompt=false; }
+      const pick = await ctx.ui.select(`Revocar un permiso de ${project.path}`, ["Cancelar",...items.map(display)], {signal:ctx.signal});
+      const rule = items.find(r=>display(r)===pick);
+      if (rule && start===generation && !ctx.signal?.aborted && scope.current(ctx.cwd)) {
+        await store.remove(rule);
+        if (start===generation && !ctx.signal?.aborted) ctx.ui.notify("Permiso revocado.","info");
+      }
+    } catch (error) { ctx.ui.notify(error instanceof WindowsRulesError ? error.message : "No se pudo verificar la regla.","warning"); } finally { prompt=false; }
   }});
 }

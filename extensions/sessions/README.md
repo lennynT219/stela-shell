@@ -4,11 +4,13 @@ An owned stela-shell capability using Pi's public extension API. It connects **l
 
 Canonical tools use the `ss` namespace and short titles **Sesiones** / **Enviar mensaje**. See **Naming conventions** in the StelaShell Brain Project: update explicit tool selections and name-based permission rules before operator-controlled reload. Native, presence, profile and persisted custom-message names are deliberately preserved; this is not a transport/profile migration.
 
-## External writes: Linux file-tool preflight
+## External writes: Linux and Windows file-tool preflight
 
-In the primary Linux session, the Sessions extension adds a location check to Pi's `edit` and `write` calls, including nested calls made by Codemode. The project is the canonical session working directory, not a Git root inferred from a parent directory. There is no extra location prompt inside it. When the resolved target is outside and no rule matches, the TUI shows the operation and real filename. Cancel or Esc blocks the call. **Permitir una vez** permits this call only. **Permitir y recordar** lets the operator select the exact file or, where available, explicitly select files with the same extension in that one directory (no subdirectories). The choice is scoped to this folder and profile, not to every Pi project. `/ss-permissions` lists and revokes rules. New grants require the TUI; they are never inferred from a tool result or a peer message.
+In a primary Linux or Windows session, Sessions checks the location of Pi's `edit` and `write` calls, including calls nested in Codemode. The project is the canonical session working directory, not a Git root inferred from a parent directory. There is no extra location prompt for a verified target inside it. Outside, if no rule matches, the TUI shows the operation and resolved filename. **Cancelar** or Esc blocks it. **Permitir una vez** permits only that call. **Permitir y recordar** offers the exact file or, where available, its extension in that one directory, without subdirectories. The rule is local to this working folder and profile. `/ss-permissions` lists and revokes remembered rules. New grants require the TUI; a tool result or peer message cannot authorize one.
 
-Rules live under `ss-write-rules/` in the local Pi profile, not in Git or Brain. The check resolves existing symlinks, checks missing path components from their nearest existing ancestor, refuses dangling links and multiply-linked files, and checks the canonical name again after approval. It does not grant filesystem rights or override a denial from Pi or another extension. This is **file-tool preflight, not an OS sandbox**: it does not mediate arbitrary shell commands, host extensions, background processes, or filesystem changes racing execution after preflight. No shell approval should be inferred from a saved file rule. This version does not add this gate on Windows or macOS.
+Rules live under `ss-write-rules/` in the local Pi profile, not in Git or Brain. The check resolves existing links, including Windows junctions, validates new paths from their nearest existing ancestor, rejects dangling links and multiply-linked files, and checks the destination again after approval. Windows accepts verifiable drive-letter paths, not UNC paths, device names or ambiguous spellings. The Windows rule store requires a local fixed-volume profile with persistent ACLs and the current `stela-sessions.exe` (`npm run build:windows-sessions`). Its one-shot mode checks the opened directories and records, creates only private rule objects, and does not modify the profile's ACL or start IPC. If the helper or rule store cannot be verified, external calls are blocked; there is no unprotected fallback. A verified in-folder call does not need the helper.
+
+This is **file-tool preflight, not an OS sandbox**. It does not mediate Bash, host extensions, background processes, or filesystem changes racing execution after preflight. It does not grant filesystem rights, override a denial, or give a privileged administrator or same-account process fewer rights. No shell approval should be inferred from a saved file rule. The gate is not installed on macOS.
 
 ## Find actions from the editor
 
@@ -213,7 +215,7 @@ This is **not an OS sandbox or protection from hostile same-account code**, root
 
 ### Windows
 
-Windows 10+ uses `native/windows-sessions/`, one private bridge process per principal activation, not a daemon or the subagent Job controller. The binary uses the existing pinned windows-sys 0.61.2 family. It never runs a model, decides task permissions or acknowledges a message before TypeScript admission.
+For messaging, Windows 10+ uses `native/windows-sessions/`, one private bridge process per principal activation, not a daemon or the subagent Job controller. The binary uses the existing pinned windows-sys 0.61.2 family. It never runs a model, decides task permissions or acknowledges a message before TypeScript admission. The one-shot rule-store mode described above is independent of that bridge.
 
 - A fixed local drive and a filesystem supporting persistent ACLs/file identity are required. The profile is opened component by component using handle-relative `NtCreateFile`; reparse points and unsafe ancestor grants are rejected. Handles anchor the namespace without following a separately checked string path. UNC/network/removable profiles are not supported.
 - New state/record objects get a protected, explicit user/SYSTEM DACL before contents are published. Existing unsafe ACLs are rejected, not repaired. Reads/publishing recheck the state DACL; records also require the expected owner, bounded size, no reparse point and a single hard link. Cooperative record locks prevent readers from accepting a partially updated record.
@@ -258,7 +260,7 @@ npm run build:windows-sessions
 npm run test:windows-sessions
 ```
 
-The required artifact is `native/windows-sessions/target/release/stela-sessions.exe`; keep the default target directory. A profile junction resolves back to the real checkout. The executable is not tracked by Git, so another machine must obtain/build it explicitly. POSIX needs no Rust build. Windows helper-delegation integration additionally needs the existing `npm run build:windows-helper` artifact.
+The required artifact is `native/windows-sessions/target/release/stela-sessions.exe`; keep the default target directory. A profile junction resolves back to the real checkout. The executable is not tracked by Git, so another machine must obtain/build it explicitly. Rebuild it before loading this version on Windows to enable the external-write flow and `/ss-permissions` rule access. The Windows tests in `extensions/sessions/tests/write-scope-windows.test.ts` use the rebuilt artifact with temporary profiles. POSIX needs no Rust build. Windows helper-delegation integration additionally needs the existing `npm run build:windows-helper` artifact.
 
 ```sh
 npm test
