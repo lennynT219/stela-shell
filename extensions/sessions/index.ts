@@ -284,7 +284,7 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
     width: drawing.visibleWidth, edge: theme => panelReplyEdge(theme,drawing) },
     c => c instanceof ExtensionSelectorComponent || c instanceof ExtensionInputComponent || c instanceof ExtensionEditorComponent,
     undefined, (signal, ctx, source) => source === "pi" ? readPiQuota(ctx, readStoredCredential, signal) : readCodexQuota(signal), quotaSource);
-  const caption = registerUsageFooter(pi, truncateToWidth, speed, drawing.visibleWidth, panel.footerQuota, drawing);
+  const caption = registerUsageFooter(pi, truncateToWidth, speed, drawing.visibleWidth, panel.footerQuota, drawing, panel.footerTasks);
   const { registerPanelEditor } = await import("./panel-editor.ts");
   registerPanelEditor(pi, CustomEditor, drawing, panel.toggle, caption, turnHint);
   registerSessions(pi, { profile: getAgentDir(), text: (content) => new Text(content, 0, 0), incomingRenderer: familyMessage("sessions",drawing), panel });

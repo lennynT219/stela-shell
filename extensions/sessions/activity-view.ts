@@ -16,15 +16,12 @@ export function activityView(tui:Host,theme:Theme,draw:Drawing,state:ViewState,a
   // This notice belongs to the editor, not the sectioned Panel; do not move it or borrow focus on render.
   function summary(width:number):PanelLine[] {
     const q=state.questions[0];
-    if (q) {
-      const direct=actions.canOpen(q), hint=direct?"[Ver pregunta · Alt+J]":"Responde en origen";
-      const source=plain(q.name)||q.id.slice(0,8), room=width-"Sesión  necesita tu respuesta · ".length-hint.length;
-      const compact=direct?"[Ver pregunta]":"Ver en origen";
-      const text=room>=6?`Sesión ${draw.truncateToWidth(source,room)} necesita tu respuesta · ${hint}`:`${draw.truncateToWidth(source,Math.max(1,width-compact.length-3))} · ${compact}`;
-      return [{text:p.fg("warning",text),key:`${q.id}:${q.token}`,action:direct?()=>actions.question(q):undefined}];
-    }
-    const n=state.tasks.length;
-    return n&&!state.open?[{text:p.fg("accent",`${n} ${n===1?"tarea en curso":"tareas en curso"} · [Ver actividad · Alt+A]`),key:"toggle",action:actions.toggle}]:[];
+    if (!q) return [];
+    const direct=actions.canOpen(q), hint=direct?"[Ver pregunta · Alt+J]":"Responde en origen";
+    const source=plain(q.name)||q.id.slice(0,8), room=width-"Sesión  necesita tu respuesta · ".length-hint.length;
+    const compact=direct?"[Ver pregunta]":"Ver en origen";
+    const text=room>=6?`Sesión ${draw.truncateToWidth(source,room)} necesita tu respuesta · ${hint}`:`${draw.truncateToWidth(source,Math.max(1,width-compact.length-3))} · ${compact}`;
+    return [{text:p.fg("warning",text),key:`${q.id}:${q.token}`,action:direct?()=>actions.question(q):undefined}];
   }
   type Detail={kind:"task"; task:TaskRow}|{kind:"delivery"; id:string; body:string}|{kind:"legend"};
   let detail:Detail|undefined, selected:string|undefined, offset=0, detailOffset=0, reveal=false;

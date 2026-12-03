@@ -54,7 +54,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   selectQuota: (ctx: ExtensionContext, panelOpen: boolean) => QuotaSource | undefined = (_ctx, open) => open ? "cli" : undefined) {
   let owner: ExtensionContext | undefined, session = "", host: TUI | undefined;
   let view: ReturnType<typeof activityView> | undefined, watching: ReturnType<typeof watchQuestions> | undefined;
-  let lifetime = new AbortController(), jumping = false;
+  let lifetime = new AbortController(), jumping = false, activeTasks = 0;
   const quota = createQuotaRefresh(readQuota, () => host?.requestRender());
   const state: ViewState = { open: false, tasks: [], questions: [],
     get quota() { return this.open && owner ? quota.panel(owner) : undefined; } };
@@ -106,6 +106,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     lifetime.abort(); resetDelivery(); stopPeers(); clearGit(); cancelProject(); projectChecked = false; view?.dispose();
     owner?.ui.setWidget(widgetKey, undefined); owner = undefined; host = view = undefined;
     state.name = state.delivery = state.lastClosed = state.memory = state.project = undefined;
+    activeTasks = 0;
     state.open = false; state.capabilitiesExpanded = false; state.tasks = []; state.launched = undefined; state.questions = []; jumping = false; session = "";
   };
   const start = (ctx: ExtensionContext, keepQuota = false) => {
@@ -134,7 +135,9 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
     const c=e.lastClosed;
     state.lastClosed=c && typeof c.label==="string" && typeof c.id==="string" && ["completed","failed","cancelled"].includes(c.state)
       ? {id:c.id,label:c.label,state:c.state} : undefined;
-    state.tasks = rows.filter(t => activeState(t.state)).slice(0, 8);
+    const active = rows.filter(t => activeState(t.state));
+    activeTasks = active.length;
+    state.tasks = active.slice(0, 8);
     view?.updateDetail(rows);
     e.claim(); view?.refresh();
   });
@@ -169,6 +172,7 @@ export function registerActivity(pi: ExtensionAPI, drawing: Drawing, isNativeDia
   return {
     toggle,
     footerQuota: (ctx: ExtensionContext) => !state.open && owns(ctx) ? quota.footer(ctx) : undefined,
+    footerTasks: (ctx: ExtensionContext) => activeTasks > 0 && !state.open && owns(ctx) ? activeTasks : undefined,
     active: (ctx: ExtensionContext) => owns(ctx) && !!view,
     bind(ctx: ExtensionContext, transport: SessionTransport) {
       stopPeers(); if (!owns(ctx) || !transport.questionFor) return;

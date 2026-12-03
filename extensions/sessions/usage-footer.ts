@@ -32,6 +32,7 @@ const divider = "  │  ", dot = " · ";
 const gaps = [[dot,divider,dot],[dot," │ ",dot],[dot," │ ","·"],["·"," │ ","·"]] as const;
 const clip = (s: string, width: number, space: LineSpace) => space.truncate(s,width,"…").replaceAll("\x1b[0m","");
 const measure = (parts: readonly FooterPart[], space: LineSpace) => space.cells(footerPlain(parts));
+const optionalLimit = (used: number, width: number, inlineWidth: number) => used <= inlineWidth ? Math.min(inlineWidth,width) : width;
 const separate = (details: readonly FooterPart[], separator: string) => details.flatMap(d=>[footerText(separator),d]);
 
 function fitCore(context: readonly FooterPart[], cost: string, model: string, details: readonly FooterPart[],
@@ -62,11 +63,11 @@ export function formatUsageLine(context: string, cost: string, model: string, de
 }
 
 interface UsageFields {
-  context?: number; cost: string; model: string; effort?: string; speed?: string; quota?: Quota;
+  context?: number; cost: string; model: string; effort?: string; speed?: string; quota?: Quota; taskCount?: number;
 }
 
-/** Fit the numeric footer first. The optional quota can use only the space left over. */
-export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineWidth = space.width): FooterPart[] {
+/** Fit usage and quota exactly as if the task count were not present. */
+function layoutUsageAndQuota(fields: UsageFields, space: LineSpace, inlineWidth: number): FooterPart[] {
   const { context, cost, model, effort, speed }=fields;
   const pct=context===undefined ? "—" : `${context}%`, plain=[footerText(`Ctx ${pct}`)];
   const details=[...(effort ? [footerText(effort,"effort")] : []),...(speed ? [footerText(speed,"speed")] : [])];
@@ -76,7 +77,7 @@ export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineW
   if (!core) return narrowCore(plain,cost,model,details,space);
   const window=footerQuotaWindow(fields.quota);
   if (!window) return core;
-  const used=measure(core,space), limit=used<=inlineWidth ? Math.min(inlineWidth,space.width) : space.width;
+  const used=measure(core,space), limit=optionalLimit(used,space.width,inlineWidth);
   const end = footerText(` ${window.used}%`);
   const group = (gap: string, size: number) => [footerText(gap+window.label+" "),footerMeter(window.used,size),end];
   for (const parts of [group(divider,8),group(divider,4),group(" │ ",4),group(" │ ",2)]) {
@@ -95,10 +96,24 @@ export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineW
   return core;
 }
 
+export function layoutUsageFooter(fields: UsageFields, space: LineSpace, inlineWidth = space.width): FooterPart[] {
+  const parts=layoutUsageAndQuota(fields,space,inlineWidth), n=fields.taskCount;
+  if (n===undefined || !Number.isSafeInteger(n) || n<1) return parts;
+  const used=measure(parts,space), room=optionalLimit(used,space.width,inlineWidth)-used;
+  // Never shorten quota or move an already docked footer to fit the counter.
+  const label=`${n} ${n===1 ? "tarea" : "tareas"}`;
+  for (const gap of [divider," │ "]) {
+    const suffix=gap+label;
+    if (space.cells(suffix)<=room) return [...parts,footerText(suffix)];
+  }
+  return parts;
+}
+
 export function registerUsageFooter(pi: ExtensionAPI, truncate: Truncate,
   requestedSpeed: (ctx: ExtensionContext) => string | undefined = () => undefined,
   cells: (text: string) => number = text => text.length,
-  observedQuota: (ctx: ExtensionContext) => Quota | undefined = () => undefined, meterColors?: MeterColors): EditorCaption {
+  observedQuota: (ctx: ExtensionContext) => Quota | undefined = () => undefined, meterColors?: MeterColors,
+  activeTasks: (ctx: ExtensionContext) => number | undefined = () => undefined): EditorCaption {
   // The editor and native footer are different Pi components. Let one owner draw the line,
   // never bleed graphics into a sibling. Both ask the same focus predicate, in any render order.
   const editors = new WeakMap<Component, () => boolean>();
@@ -128,7 +143,7 @@ export function registerUsageFooter(pi: ExtensionAPI, truncate: Truncate,
         const id = model?.id.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu," ").trim() || "—";
         // Read the effective level on every render: changing it doesn't require a new message.
         const fields = {context,cost:amount,model:id,effort:model?.reasoning ? ctx.thinkingLevel ?? "—" : undefined,
-          speed:requestedSpeed(ctx),quota:observedQuota(ctx)};
+          speed:requestedSpeed(ctx),quota:observedQuota(ctx),taskCount:activeTasks(ctx)};
         return paintFooter(layoutUsageFooter(fields,{width,cells,truncate},inlineWidth),theme,meterColors);
       };
       const footer: Component & { dispose(): void } = {
