@@ -4,7 +4,8 @@ import { directRoute, readDirectSpeeds, sameEffectiveLogin, sameLogin, type Read
 import { record, type Tier } from "./speed-tiers.ts";
 
 const STANDARD = "Estándar";
-type Choice = { session: string; provider: "openai" | "openai-codex"; model: string; tier: Tier; fingerprint: string };
+type Scope = { session: string; provider: "openai" | "openai-codex"; model: string };
+type Choice = Scope & { tier: Tier; fingerprint: string };
 
 // Pi replaces extension instances on /reload, but retains the same session manager.
 // This one-use handoff is process-local, not session history, profile settings, or a grant for other chats.
@@ -25,13 +26,68 @@ export function registerSpeed(pi: ExtensionAPI, credential: ReadCredential, read
   let choice: Choice | undefined;
   let pending: AbortController | undefined, running = false;
   const reset = () => { pending?.abort(); pending = undefined; choice = undefined; };
-  const matches = (ctx: ExtensionContext, value: Choice) => ctx.mode === "tui" && value.session === ctx.sessionManager.getSessionId() &&
+  const matches = (ctx: ExtensionContext, value: Scope) => ctx.mode === "tui" && value.session === ctx.sessionManager.getSessionId() &&
     value.model === ctx.model?.id && value.provider === nativeProvider(ctx);
   const active = (ctx: ExtensionContext) => choice && matches(ctx, choice) ? choice : undefined;
   const sameGrant = (ctx: ExtensionContext, value: Choice) =>
     (value.provider === "openai-codex" ? sameCodexLogin : sameLogin)(ctx, credential, value.fingerprint);
-  const discover = (ctx: ExtensionContext, provider: Choice["provider"], signal: AbortSignal) =>
+  const discover = (ctx: ExtensionContext, provider: Scope["provider"], signal: AbortSignal) =>
     (provider === "openai-codex" ? readCodex : readDirectSpeeds)(ctx, credential, signal);
+  type Discovery = Awaited<ReturnType<typeof discover>>;
+
+  const scopeForSelection = (ctx: ExtensionContext): Scope | undefined => {
+    const provider = nativeProvider(ctx), model = ctx.model?.id;
+    if (!provider || !model) { ctx.ui.notify("Elige un modelo de OpenAI con login de ChatGPT o de OpenAI Codex para cambiar la velocidad.", "info"); return; }
+    if (running || !ctx.isIdle()) { ctx.ui.notify("Espera a que termine el turno para cambiar la velocidad.", "info"); return; }
+    return { session: ctx.sessionManager.getSessionId(), provider, model };
+  };
+  const current = (ctx: ExtensionContext, scope: Scope, request: AbortController) =>
+    pending === request && !request.signal.aborted && !running && matches(ctx, scope) && ctx.isIdle();
+  const reconcile = (ctx: ExtensionContext, discovery: Discovery) => {
+    const prior = active(ctx);
+    if (prior && (prior.fingerprint !== discovery?.fingerprint ||
+        !discovery?.tiers?.some(t => t.id === prior.tier.id && t.name === prior.tier.name))) choice = undefined;
+  };
+
+  // Pi can still be resolving OAuth when discovery is cancelled. Bound the wait
+  // and discard late results without starting a second lookup.
+  const boundedDiscovery = (ctx: ExtensionContext, provider: Scope["provider"], signal: AbortSignal) =>
+    new Promise<Discovery>(resolve => {
+      const bounded = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+      if (bounded.aborted) { resolve(undefined); return; }
+      const stop = () => resolve(undefined);
+      bounded.addEventListener("abort", stop, { once: true });
+      void discover(ctx, provider, bounded).then(result => resolve(bounded.aborted ? undefined : result), stop)
+        .finally(() => bounded.removeEventListener("abort", stop));
+    });
+
+  async function toggleFast(ctx: ExtensionContext) {
+    if (ctx.mode !== "tui" || pending) return;
+    const scope = scopeForSelection(ctx);
+    if (!scope) return;
+    if (active(ctx)?.tier.name === "Fast") {
+      choice = undefined;
+      ctx.ui.notify(`Velocidad solicitada: ${STANDARD}.`, "info");
+      return;
+    }
+    const request = pending = new AbortController();
+    try {
+      const discovery = await boundedDiscovery(ctx, scope.provider, request.signal);
+      if (!current(ctx, scope, request)) return;
+      reconcile(ctx, discovery);
+      const tier = discovery?.tiers?.find(t => t.name === "Fast");
+      if (!discovery?.tiers) { ctx.ui.notify("No se pudo comprobar Fast: catálogo no disponible.", "warning"); return; }
+      if (!tier) { ctx.ui.notify("El modelo actual no ofrece Fast.", "info"); return; }
+      const selected = { ...scope, tier, fingerprint: discovery.fingerprint };
+      if (!sameGrant(ctx, selected)) {
+        choice = undefined;
+        ctx.ui.notify("No se activó Fast: cambió el inicio de sesión.", "warning");
+        return;
+      }
+      choice = selected;
+      ctx.ui.notify("Velocidad solicitada: Fast. Puede consumir más cuota.", "info");
+    } finally { if (pending === request) pending = undefined; }
+  }
 
   pi.on("session_shutdown", (event, ctx) => {
     if (ctx.mode === "tui") {
@@ -51,20 +107,13 @@ export function registerSpeed(pi: ExtensionAPI, credential: ReadCredential, read
     const saved = handoff.choice;
     if (!matches(ctx, saved) || !sameGrant(ctx, saved)) return;
     const request = pending = new AbortController();
-    const timer = setTimeout(() => request.abort(), 8000);
     try {
-      const result = await new Promise<Awaited<ReturnType<typeof discover>>>(resolve => {
-        request.signal.addEventListener("abort", () => resolve(undefined), { once: true });
-        void discover(ctx, saved.provider, request.signal).then(resolve, () => resolve(undefined));
-      });
+      const result = await boundedDiscovery(ctx, saved.provider, request.signal);
       if (!request.signal.aborted && pending === request && !running && result?.fingerprint === saved.fingerprint &&
           result.tiers?.some(t => t.id === saved.tier.id && t.name === saved.tier.name) && matches(ctx, saved) && sameGrant(ctx, saved)) {
         choice = saved;
       }
-    } finally {
-      clearTimeout(timer);
-      if (pending === request) pending = undefined;
-    }
+    } finally { if (pending === request) pending = undefined; }
   });
   pi.on("model_select", () => reset());
   pi.on("agent_start", () => { running = true; pending?.abort(); });
@@ -75,28 +124,23 @@ export function registerSpeed(pi: ExtensionAPI, credential: ReadCredential, read
     handler: async (args, ctx) => {
       if (ctx.mode !== "tui") return;
       if (args.trim()) { ctx.ui.notify("Usa /ss-speed y elige en el menú.", "info"); return; }
-      const provider = nativeProvider(ctx), model = ctx.model?.id, session = ctx.sessionManager.getSessionId();
-      if (!provider || !model) { ctx.ui.notify("Elige un modelo de OpenAI con login de ChatGPT o de OpenAI Codex para cambiar la velocidad.", "info"); return; }
-      if (running || !ctx.isIdle()) { ctx.ui.notify("Espera a que termine el turno para cambiar la velocidad.", "info"); return; }
+      const scope = scopeForSelection(ctx);
+      if (!scope) return;
       pending?.abort(); const request = pending = new AbortController();
-      const current = () => !request.signal.aborted && nativeProvider(ctx) === provider && ctx.model?.id === model && ctx.sessionManager.getSessionId() === session && !running;
       try {
-        const fromCodex = provider === "openai-codex";
-        const discovery = await discover(ctx, provider, request.signal);
+        const discovery = await discover(ctx, scope.provider, request.signal);
+        if (!current(ctx, scope, request)) return;
+        reconcile(ctx, discovery);
         const tiers = discovery?.tiers;
-        if (!current()) return;
-        const prior = active(ctx);
-        if (prior && (!tiers || prior.fingerprint !== discovery?.fingerprint ||
-            !tiers.some(t => t.id === prior.tier.id && t.name === prior.tier.name))) choice = undefined;
         const names = (tiers ?? []).map(t => t.name);
         const note = !tiers ? "Catálogo no disponible" : !tiers.length ? "Sin velocidad adicional anunciada" : "Mayor velocidad puede consumir más cuota";
         const pick = await ctx.ui.select(`Velocidad · ${active(ctx)?.tier.name ?? STANDARD} · ${note}`, [STANDARD, ...names], {signal: request.signal});
-        if (!current() || !pick) return;
+        if (!current(ctx, scope, request) || !pick) return;
         const tier = tiers?.find(t => t.name === pick);
+        const selected = tier && discovery ? { ...scope, tier, fingerprint: discovery.fingerprint } : undefined;
         if (pick === STANDARD) choice = undefined;
-        else if (tier && discovery && (fromCodex ? sameCodexLogin : sameLogin)(ctx, credential, discovery.fingerprint)) {
-          choice = { session, model, provider, tier, fingerprint: discovery.fingerprint };
-        } else { choice = undefined; return; }
+        else if (selected && sameGrant(ctx, selected)) choice = selected;
+        else { choice = undefined; return; }
         ctx.ui.notify(`Velocidad solicitada: ${pick}.`, "info");
       } finally { if (pending === request) pending = undefined; }
     }
@@ -115,5 +159,5 @@ export function registerSpeed(pi: ExtensionAPI, credential: ReadCredential, read
       return { ...body, service_tier: selected.tier.id };
     });
   });
-  return (ctx: ExtensionContext) => active(ctx)?.tier.name.toLowerCase();
+  return Object.assign((ctx: ExtensionContext) => active(ctx)?.tier.name.toLowerCase(), { toggleFast });
 }

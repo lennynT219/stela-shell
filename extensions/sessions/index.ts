@@ -269,6 +269,7 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
   const mountChatActions = registerChatActions(pi, host, drawing, undefined, blockStyle);
   registerWriteScope(pi, getAgentDir);
   const speed = registerSpeed(pi, readStoredCredential);
+  pi.registerShortcut("alt+s", { description: "Alternar Fast y Estándar", handler: speed.toggleFast });
   registerCommandSearch(pi);
   registerCompactionNotices(pi, host.InteractiveMode);
   const turnHint = registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth, (tui, theme, ctx) => {
