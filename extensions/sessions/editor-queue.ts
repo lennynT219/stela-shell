@@ -19,8 +19,13 @@ function nativeQueue(tui: TUI, host: Host, draw: Drawing): Container | undefined
 function unwrapDim(value: string): string | undefined {
   if (!value.startsWith("\x1b")) return value;
   const start = /^\x1b\[[\d;:]+m/u.exec(value);
-  // Peel only the outer native fg() wrapper; do not normalize the message.
-  if (start && value.endsWith("\x1b[39m")) return value.slice(start[0].length, -5);
+  if (!start) return;
+  // Pi's system theme adds faint intensity after the foreground SGR and resets both together.
+  // Peel only that matched outer wrapper; never normalize the queued message.
+  const faint = "\x1b[2m", bodyStart = start[0].length;
+  const dimmed = value.startsWith(faint, bodyStart);
+  const end = dimmed ? "\x1b[22;39m" : "\x1b[39m";
+  if (value.endsWith(end)) return value.slice(bodyStart + (dimmed ? faint.length : 0), -end.length);
 }
 
 function replacements(children: readonly Component[], draw: Drawing, host: Host, theme: Theme, width: number, key?: string) {
