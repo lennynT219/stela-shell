@@ -118,10 +118,13 @@ export function registerMemory(pi: ExtensionAPI, dependencies: Dependencies = {}
       const owner = state;
       if (config.vault === undefined && config.boundary === ctx.cwd) {
         const selectedEnvironment = JSON.stringify(Object.entries(childEnvironment).sort(([a], [b]) => a.localeCompare(b)));
-        closeProjectAssociation = registerProjectAssociation(ctx, (candidate, target) =>
+        const sameScope: Parameters<typeof registerProjectAssociation>[1]["canRead"] = (candidate, target) =>
           owns(candidate, owner) && target.executable === config.executable && target.environment === selectedEnvironment &&
-          target.vaultScope !== undefined && target.vaultScope === observeConfiguredVault(childEnvironment)
-            ? owner.reserveAssociation() : undefined);
+          target.vaultScope !== undefined && target.vaultScope === observeConfiguredVault(childEnvironment);
+        closeProjectAssociation = registerProjectAssociation(ctx, {
+          canRead: (candidate, target) => sameScope(candidate, target) && access.read(),
+          reserve: (candidate, target) => sameScope(candidate, target) ? owner.reserveAssociation() : undefined,
+        });
       }
       status(ctx,{status:"pending",code:"ACTIVITY_REQUIRED"});
     } catch (error) {

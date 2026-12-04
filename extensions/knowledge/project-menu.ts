@@ -29,8 +29,9 @@ export interface ProjectMenuPort {
   status(): Promise<ProjectStatus>;
   list(): Promise<ProjectChoice[]>;
   draft(input: DraftRequest): Promise<string | undefined>;
-  preview(title: string, body: string): Promise<{ path: string; apply(): Promise<Publication> } | undefined>;
-  bind(project: ProjectChoice): Promise<Publication>;
+  preview?(title: string, body: string): Promise<{ path: string; apply(): Promise<Publication> } | undefined>;
+  bind?(project: ProjectChoice): Promise<Publication>;
+  view?(project: ProjectChoice): Promise<void>;
   edit?(project: ProjectChoice): Promise<{ body: string; save(body: string): Promise<EditOutcome> } | undefined>;
 }
 
@@ -113,21 +114,34 @@ async function editSheet(ui: Menu, project: ProjectChoice, port: ProjectMenuPort
 
 export async function projectMenu(ui: Menu, folderName: string, port: ProjectMenuPort) {
   const current = await port.status();
-  const modes: {label: string; value: "select" | "create" | "edit"}[] = [];
-  if (current.memory !== "unavailable") modes.push({ label: "Seleccionar un Project activo…", value: "select" }, { label: "Crear un Project nuevo…", value: "create" });
-  if (current.principal && port.edit) modes.push({ label: "Editar ficha…", value: "edit" });
-  if (!modes.length) {
-    ui.notify("Memory no está disponible para verificar el vínculo. No se harán cambios.", "warning");
-    return;
+  const { principal } = current;
+  const canLink = !!port.bind && !!port.preview && current.memory !== "unavailable";
+  const heading = `Proyecto de esta carpeta · ${principal?.title ?? "Sin proyecto"}`;
+  const linking = [
+    { label: principal ? "Vincular otro existente…" : "Vincular uno existente…", value: "select" },
+    { label: "Crear y vincular…", value: "create" },
+  ] as const;
+  if (principal) {
+    const modes: { label: string; value: "view" | "edit" | "change" }[] = [];
+    if (port.view) modes.push({ label: "Ver ficha", value: "view" });
+    if (port.edit) modes.push({ label: "Editar ficha", value: "edit" });
+    if (canLink) modes.push({ label: "Cambiar proyecto vinculado…", value: "change" });
+    if (!modes.length) return ui.notify(`${heading}. No hay acciones disponibles.`, "info");
+    const action = await choose(ui, heading, modes);
+    if (action === "view") return port.view?.(principal);
+    if (action === "edit") return editSheet(ui, principal, port);
+    if (action !== "change") return;
   }
-  const mode = await choose(ui, `Proyecto de esta carpeta: ${current.principal?.title ?? "sin vincular"}`, modes);
+  if (!canLink || !port.bind || !port.preview) {
+    return ui.notify(`${heading}. Vincular un proyecto no está disponible en esta sesión.`, "info");
+  }
+  const mode = await choose(ui, principal ? `Cambiar proyecto vinculado · ${principal.title}` : heading, linking);
   if (mode === undefined) return;
-  if (mode === "edit" && current.principal) return editSheet(ui, current.principal, port);
   if (mode === "select") {
-    const projects = await port.list();
-    if (!projects.length) return ui.notify("No hay Projects activos para seleccionar.", "info");
+    const projects = (await port.list()).filter(project => project.id !== principal?.id);
+    if (!projects.length) return ui.notify(principal ? "No hay otros Projects activos para vincular." : "No hay Projects activos para seleccionar.", "info");
     const project = await choose(ui, "Projects activos", projects.map(value => ({ label: label(value), value })));
-    if (!project || !await ui.confirm("Vincular", effects(current, label(project)))) return;
+    if (!project || !await ui.confirm(principal ? "Cambiar vínculo" : "Vincular", effects(current, label(project)))) return;
     return report(ui, await port.bind(project));
   }
   const title = (await ui.input(`Nombre del Project · sugerido: ${folderName} (Enter para aceptarlo)`, folderName))?.trim();

@@ -91,7 +91,7 @@ export function registerKnowledge(pi: ExtensionAPI, deps: Dependencies = {}) {
   const preference = deps.preference ?? (async (cwd, principal, vaultScope) => sourcesPreference(await profile(), cwd, principal, vaultScope));
   const projects = deps.projects ?? (cwd => projectClient(cwd, env));
   registerProjectCommands(pi, env, {
-    profile,
+    profile, projects,
     acquire(ctx) {
       const selected = owner;
       if (!selected || menu || pending || selected.manager !== ctx.sessionManager || selected.id !== ctx.sessionManager.getSessionId() || selected.cwd !== ctx.cwd) return;
