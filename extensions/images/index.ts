@@ -6,6 +6,7 @@ import {callRenderer, type MakeText} from "../presentation.ts";
 import {editPhoto, generate, generateWithReferences, homePath, MAX_PROMPT, type EditPhoto, type Generate, type Generated, type GenerateWithReferences} from "./codex.ts";
 import {fail, ImageError, readOriginal, saveOriginal, suggestedName, ensurePreviewStore} from "./files.ts";
 import {offeredSubmission, planningRules, submissionBody, submittedPrompt, SUBMIT} from "./planning.ts";
+import {registerImageLoginMenu} from "./login-menu.ts";
 import {PHOTO_HEADING, REFERENCE_HEADING, pastedImages, photoRequest, photoUsage, referenceRequest, referenceUsage, reviewImages, selectPhoto, selectReferences} from "./photo.ts";
 import {EDIT, GENERATE, REFERENCE, SAVE, completeDescription, imageAction, imageRequest, mentionsSource, records, revisionChoice, revisionReply, samePreview, saveChoice, select, type BranchEntry, type Owner, type Preview, type Receipt} from "./session.ts";
 
@@ -33,7 +34,9 @@ const messages: Record<string, string> = {
   deadline: "Se agotó el plazo de la operación de imágenes. No se hizo otra petición.",
   busy: "Ya hay una operación de imágenes en curso.",
   login_required:
-      "Inicia sesión en Codex con ChatGPT y vuelve a pedir la imagen. Sin CLI global, puedes usar el lanzador del paquete (README de Imágenes). No introduzcas claves en el chat.",
+      "No se detectó una sesión de ChatGPT en Codex. Abre /ss-images en la terminal de Pi para conectar Codex y vuelve a pedir la imagen. No introduzcas credenciales en el chat.",
+  login_unavailable:
+      "No se pudo comprobar la sesión de Codex. Usa «Comprobar sesión» en /ss-images. No se inició la generación.",
   runtime_missing: "No se encontró el ejecutable de la dependencia de Codex para esta plataforma.",
   configuration:
       "No se pudo aplicar el perfil restringido de imágenes de Codex. No se generó nada. Revisa las incompatibilidades en extensions/images/README.md.",
@@ -254,8 +257,10 @@ export function registerImages(pi: ExtensionAPI, deps: Dependencies = {}) {
     if (!literalUser(last?.message, g.raw)) return fail("not_requested");
   }
   function previewHome(scope: Owner) {
+    const path = homePath(env);
     let home: string;
-    try { home = realpathSync(homePath(env)) } catch { return fail("login_required") }
+    try { home = realpathSync(path) }
+    catch (e) { return fail((e as NodeJS.ErrnoException).code === "ENOENT" ? "login_required" : "login_unavailable"); }
     ensurePreviewStore(scope.project, home);
     return home;
   }
@@ -453,9 +458,11 @@ export function registerImages(pi: ExtensionAPI, deps: Dependencies = {}) {
       }
     },
   });
+  return owned;
 }
 export default async function images(pi: ExtensionAPI) {
   if (process.env.STELA_SUBAGENT_CHILD) return;
   const {Text} = await import("@earendil-works/pi-tui");
-  registerImages(pi, {text: t => new Text(t, 0, 0)});
+  const owned = registerImages(pi, {text: t => new Text(t, 0, 0)});
+  if (owned) registerImageLoginMenu(pi, owned);
 }

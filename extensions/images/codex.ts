@@ -1,16 +1,14 @@
-import {execFile} from "node:child_process";
 import {mkdtemp, open, realpath, rmdir, unlink} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {dirname, join, resolve} from "node:path";
 import {bundledCodexBin, childEnv, codexHome} from "../codex-runtime.ts";
 import {fileURLToPath} from "node:url";
-import {promisify} from "node:util";
 import type {Codex as CodexClient, ThreadEvent} from "@openai/codex-sdk";
 import {imagePrompt} from "./brief.ts";
 import {fail, ImageError, MAX_BYTES, reportedFile, UUID, within} from "./files.ts";
 import {checkedLimits} from "./config.ts";
+import {readCodexLogin} from "./codex-login.ts";
 
-const exec = promisify(execFile);
 export const MAX_PROMPT = 4096, MAX_REFERENCES = 3;
 export type Generated = {
   thread: string; file: string
@@ -37,16 +35,11 @@ const threadOptions = {
 } as const;
 
 async function preflight(bin: string, cwd: string, env: Record<string, string>, signal: AbortSignal) {
-  const opts = {cwd, env, signal, timeout: 10_000, maxBuffer: 256 * 1024, windowsHide: true};
-  try {
-    const {stdout, stderr} = await exec(bin, ["login", "status"], opts);
-    if (!/^(?:Logged in (?:using|with) ChatGPT)[.!]?\s*$/im.test(stdout + "\n" + stderr))
-      return fail("login_required");
-  } catch (e) {
-    if (signal.aborted) return fail("cancelled");
-    if (e instanceof ImageError) throw e;
-    return fail((e as NodeJS.ErrnoException).code === "ENOENT" ? "runtime_missing" : "login_required");
-  }
+  const login = await readCodexLogin(bin, cwd, env, signal);
+  if (signal.aborted) return fail("cancelled");
+  if (login === "runtime_missing") return fail("runtime_missing");
+  if (login === "unavailable") return fail("login_unavailable");
+  if (login !== "chatgpt") return fail("login_required");
   return checkedLimits(bin, cwd, env, signal);
 }
 async function generationBrief({prompt, project}: ImageRequest, referenceCount = 0) {
