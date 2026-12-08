@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fixtureRpc } from "../../tests/fixtures/pi-rpc.ts";
 const cli=process.env.SS_TEST_PI_CLI??process.env.STELA_TEST_PI_CLI;
 const provider=fileURLToPath(new URL("./fixtures/provider.ts",import.meta.url));
 const extension=fileURLToPath(new URL("../index.ts",import.meta.url));
@@ -13,24 +14,7 @@ function client(root:string,mode:string,entry?:string){
   const child=spawn(process.execPath,[cli!,"--offline","--mode","rpc","--no-session","--no-extensions","--no-mcp","--no-skills","--no-prompt-templates","--no-context-files","--no-approve","--extension",provider,...(entry?["--extension",entry]:[]),"--model","ss-web-fixture/deterministic","--thinking","off"],{
     cwd:root,env:{PATH:process.env.PATH,HOME:root,TMPDIR:root,PI_CODING_AGENT_DIR:profile,PI_OFFLINE:"1",NO_UPDATE_NOTIFIER:"1",SS_WEB_FIXTURE_MODE:mode,...(mode==="surface"?{SS_WEB_USE_PRODUCTION:"1"}:{}),...(mode==="helper"?{STELA_SUBAGENT_CHILD:"1"}:{})},stdio:["pipe","pipe","pipe"],
   });
-  const events:any[]=[],waits=new Set<any>();let buffer="",stderr="",bytes=0,counter=0,failure:Error|undefined;
-  const fail=(error:Error)=>{failure=error;for(const wait of waits){clearTimeout(wait.timer);wait.reject(error);}waits.clear();};
-  child.stdout.setEncoding("utf8");child.stdout.on("data",(chunk:string)=>{
-    bytes+=Buffer.byteLength(chunk);if(bytes>1024*1024){fail(new Error("Fixture output bound exceeded"));child.kill("SIGKILL");return;}
-    buffer+=chunk;let split;
-    while((split=buffer.indexOf("\n"))>=0){const line=buffer.slice(0,split);buffer=buffer.slice(split+1);if(!line.trim())continue;
-      try{const event=JSON.parse(line);events.push(event);for(const wait of [...waits])if(wait.predicate(event)){clearTimeout(wait.timer);waits.delete(wait);wait.resolve(event);}}
-      catch{fail(new Error("Malformed RPC fixture output"));}
-    }
-  });
-  child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-8192);});child.on("error",fail);
-  const exited=new Promise<void>(resolve=>child.once("exit",code=>{fail(new Error(`Fixture exit ${code}: ${stderr}`));resolve();}));
-  const waitFor=(predicate:(event:any)=>boolean)=>{
-    const event=events.find(predicate);if(event)return Promise.resolve(event);if(failure)return Promise.reject(failure);
-    return new Promise<any>((resolve,reject)=>{const wait={predicate,resolve,reject,timer:setTimeout(()=>{waits.delete(wait);reject(new Error(`Fixture deadline: ${stderr}\n${JSON.stringify(events.slice(-6))}`));},20_000)};waits.add(wait);});
-  };
-  return{events,waitFor,async request(type:string,extra={}){const id=`request-${++counter}`,pending=waitFor(event=>event.type==="response"&&event.id===id);child.stdin.write(JSON.stringify({id,type,...extra})+"\n");const response=await pending;assert.equal(response.success,true,JSON.stringify(response));return response.data;},
-    async close(){if(child.exitCode===null&&child.signalCode===null){child.stdin.end();const timer=setTimeout(()=>child.kill("SIGKILL"),5000);await exited;clearTimeout(timer);}assert.equal(child.exitCode,0,stderr);assert.doesNotMatch(stderr,/Failed to load extension|Extension error|Unhandled/);}};
+  return fixtureRpc(child, { maxBytes: 1024 * 1024, idPrefix: "request-", diagnosticEvents: 6 });
 }
 const cases=[
   ["search","WEB_SEARCH_OK"],["flow","WEB_FLOW_OK"],["denied","WEB_DENIAL_OK"],["helper","WEB_HELPER_EXCLUDED"],["surface","WEB_SURFACE_OK"],

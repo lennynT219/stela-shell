@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MemoryClient } from "../client.ts";
+import { fixtureRpc } from "../../tests/fixtures/pi-rpc.ts";
 const cli=process.env.SS_TEST_PI_CLI??process.env.STELA_TEST_PI_CLI,brain=process.env.SS_TEST_BRAIN_EXE;
 const provider=fileURLToPath(new URL("./fixtures/provider.ts",import.meta.url)),extension=fileURLToPath(new URL("../index.ts",import.meta.url));
 function setup(){
@@ -20,29 +21,14 @@ function client(f:Fixture,mode="normal",options:{configured?:boolean;child?:bool
   const memory=options.configured===false?[]:["--extension",extension];
   const child=spawn(process.execPath,[cli!,"--offline","--mode","rpc","--no-session","--no-extensions","--no-mcp","--no-skills","--no-prompt-templates","--no-context-files","--no-approve","--extension",provider,...memory,"--model","ss-memory-fixture/deterministic","--thinking","off"],{
     cwd:f.work,env:{PATH:process.env.PATH,BRAIN_BIN:options.executable??brain!,HOME:f.root,USERPROFILE:f.root,TMPDIR:f.root,PI_CODING_AGENT_DIR:f.profile,PI_OFFLINE:"1",NO_UPDATE_NOTIFIER:"1",SS_MEMORY_FIXTURE_MODE:mode,...(options.current?{SS_MEMORY_FIXTURE_CURRENT:options.current}:{}),...(options.child?{STELA_SUBAGENT_CHILD:"1"}:{})},stdio:["pipe","pipe","pipe"]});
-  const events:any[]=[],waits=new Set<any>();let buffer="",stderr="",bytes=0,counter=0,failure:Error|undefined;
-  const fail=(error:Error)=>{failure=error;for(const w of waits){clearTimeout(w.timer);w.reject(error);}waits.clear();};
-  child.stdout.setEncoding("utf8");child.stdout.on("data",(chunk:string)=>{
-    bytes+=Buffer.byteLength(chunk);if(bytes>2*1024*1024){fail(new Error("Fixture output bound exceeded"));child.kill("SIGKILL");return;}
-    buffer+=chunk;let split;
-    while((split=buffer.indexOf("\n"))>=0){const line=buffer.slice(0,split);buffer=buffer.slice(split+1);if(!line.trim())continue;
-      try{const e=JSON.parse(line);events.push(e);for(const w of [...waits])if(w.predicate(e)){clearTimeout(w.timer);waits.delete(w);w.resolve(e);}}catch{fail(new Error("Malformed RPC fixture"));}}
-  });
-  child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-8192);});child.on("error",fail);
-  const exited=new Promise<void>(resolve=>child.once("exit",code=>{fail(new Error(`Fixture exit ${code}: ${stderr}`));resolve();}));
-  const waitFor=(predicate:(e:any)=>boolean,start=0)=>{
-    const e=events.slice(start).find(predicate);if(e)return Promise.resolve(e);if(failure)return Promise.reject(failure);
-    return new Promise<any>((resolve,reject)=>{const w={predicate,resolve,reject,timer:setTimeout(()=>{waits.delete(w);reject(new Error(`Fixture deadline: ${stderr}\n${JSON.stringify(events.slice(-5))}`));},20_000)};waits.add(w);});
-  };
-  const send=(value:any)=>child.stdin.write(JSON.stringify(value)+"\n");
-  const request=async(type:string,extra={})=>{const id=`memory-rpc-${++counter}`,pending=waitFor(e=>e.type==="response"&&e.id===id);send({id,type,...extra});const response=await pending;assert.equal(response.success,true,JSON.stringify(response));return response.data;};
-  return{events,waitFor,request,send,async run(action:string,approval?:boolean){const start=events.length;
+  const rpc = fixtureRpc(child, { maxBytes: 2 * 1024 * 1024, idPrefix: "memory-rpc-", diagnosticEvents: 5 });
+  const { events, waitFor, request, send } = rpc;
+  return {...rpc,async run(action:string,approval?:boolean){const start=events.length;
     const final=waitFor(e=>e.type==="message_end"&&e.message?.role==="assistant"&&e.message.content.some((p:any)=>p.type==="text"&&/^(MEMORY_|UNEXPECTED_)/.test(p.text)),start);
     const dialog=approval===undefined?undefined:waitFor(e=>e.type==="extension_ui_request"&&e.method==="confirm",start);
     await request("prompt",{message:`CASE:${action}`});
     if(dialog){const d=await dialog;send({type:"extension_ui_response",id:d.id,confirmed:approval});}
-    const answer=await final;await waitFor(e=>e.type==="agent_settled",start);return{start,answer,text:answer.message.content.filter((p:any)=>p.type==="text").map((p:any)=>p.text).join("\n")};},
-    async close(){if(child.exitCode===null&&child.signalCode===null){child.stdin.end();const timer=setTimeout(()=>child.kill("SIGKILL"),5000);await exited;clearTimeout(timer);}assert.equal(child.exitCode,0,stderr);assert.doesNotMatch(stderr,/Failed to load extension|Extension error|Unhandled/);}};
+    const answer=await final;await waitFor(e=>e.type==="agent_settled",start);return{start,answer,text:answer.message.content.filter((p:any)=>p.type==="text").map((p:any)=>p.text).join("\n")};}};
 }
 async function seed(f:Fixture, evidence="Observed evidence",summary?:string){const c=new MemoryClient({executable:brain!,vault:f.vault,cwd:f.work,environment:{HOME:f.root,USERPROFILE:f.root,TMPDIR:f.root}});try{
   const r=(await c.call("create",{context:{working_directory:f.work,authorized_boundary:f.work},title:"Synthetic Pi Memory",sections:["Fixture scope","Accepted constraints","Initial status",evidence,"Concrete next step"],...(summary?{summary}:{})})).result;

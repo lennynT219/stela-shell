@@ -1,3 +1,4 @@
+import { brainReplyLine } from "../brain-reply-line.ts";
 import { brainCall } from "./client.ts";
 import { minimalEnvironment } from "../memory/client.ts";
 import { observeConfiguredVault } from "../memory/configuration.ts";
@@ -45,8 +46,8 @@ const failures = new Set(["invalid", "unbound", "unavailable", "unsupported", "d
 
 export function decodeProject(output: Uint8Array, requestId: string, op: ProjectOperation, args: ObjectValue): ObjectValue {
   const invalid = (): never => { throw new Error("Invalid Brain projects receipt"); };
-  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(output);
-  if (!text.endsWith("\n") || text.indexOf("\n") !== text.length - 1) return invalid();
+  const text = brainReplyLine(output);
+  if (text === undefined) return invalid();
   const e = parse(text);
   if (!record(e) || !exact(e, "protocol_version", "request_id", "operation", "result") || e.protocol_version !== 1 ||
       e.request_id !== requestId || e.operation !== op || !record(e.result)) return invalid();

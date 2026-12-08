@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { decodeProject } from "../project-client.ts";
-import { projectMenu, sourcesMenu, type ProjectChoice } from "../project-menu.ts";
+import { sourcesMenu, type ProjectChoice } from "../project-menu.ts";
 
 const principal: ProjectChoice = { id: "11111111-1111-4111-8111-111111111111", title: "Principal", path: "01-proyectos/principal/Proyecto.md" };
 const additional: ProjectChoice = { id: "22222222-2222-4222-8222-222222222222", title: "Adicional", path: "01-proyectos/adicional/Proyecto.md" };
@@ -9,10 +9,8 @@ const other: ProjectChoice = { id: "33333333-3333-4333-8333-333333333333", title
 const created: ProjectChoice = { ...principal, title: "StelaShell", path: `01-proyectos/stelashell-${principal.id}/StelaShell.md` };
 const draft = "## Summary\n\nEntorno personal sobre Pi.\n\n## Objective\n\nIntegrar Brain.\n\n## Scope\n\nExtensiones de Pi.\n";
 
-function ui(actions: RegExp[], approve = true) {
-  const notices: string[] = [], confirms: { title: string; message: string }[] = [];
+function ui(actions: RegExp[]) {
   return {
-    notices, confirms,
     async select(_title: string, labels: string[]) {
       const action = actions.shift();
       if (!action) return;
@@ -20,71 +18,12 @@ function ui(actions: RegExp[], approve = true) {
       assert.ok(match, `missing ${action} in ${labels.join("; ")}`);
       return match;
     },
-    async input() { return ""; },
-    async editor(_title: string, body?: string) { assert.equal(body, draft); return body + "\n## References\n\nDocumentación del proyecto.\n"; },
-    async confirm(title: string, message: string) { confirms.push({ title, message }); return approve; },
-    notify(message: string) { notices.push(message); },
+    async input() { return undefined; },
+    async editor() { return undefined; },
+    async confirm() { return false; },
+    notify() {},
   };
 }
-
-test("creation lets the operator review the Spanish draft and applies the exact edited preview once", async () => {
-  const view = ui([/Crear un Project/, /Generar borrador/]);
-  let writes = 0;
-  await projectMenu(view, created.title, {
-    status: async () => ({ memory: "unbound" }),
-    list: async () => { throw Error("no catalog needed for creation"); },
-    draft: async input => { assert.deepEqual(input, { title: created.title, description: "" }); return draft; },
-    preview: async (title, body) => {
-      assert.equal(title, created.title);
-      assert.match(body, /## References\n\nDocumentación del proyecto\./);
-      return { path: created.path, apply: async () => { writes++; return { status: "partial", project: created,
-        effects: { created: true, reserved: true, notesCreated: true } }; } };
-    },
-    bind: async () => { throw Error("no automatic second write"); },
-  });
-  assert.equal(writes, 1);
-  assert.equal(view.confirms.length, 1);
-  assert.equal(view.confirms[0].title, "Crear y vincular");
-  assert.ok(view.confirms[0].message.includes(created.path));
-  assert.match(view.confirms[0].message, /primer guardado útil/);
-  assert.match(view.notices.join("\n"), /Project creado[\s\S]*No se confirmó el vínculo/);
-});
-
-test("creation does not confirm or apply a generic filename offered by an older Brain", async () => {
-  const view = ui([/Crear un Project/, /Generar borrador/]);
-  await projectMenu(view, created.title, {
-    status: async () => ({ memory: "unbound" }), list: async () => [], draft: async () => draft,
-    preview: async () => ({ path: created.path.replace(/StelaShell\.md$/, "Proyecto.md"),
-      apply: async () => { throw Error("must not submit a mismatched filename"); } }),
-    bind: async () => { throw Error("not a bind"); },
-  });
-  assert.equal(view.confirms.length, 0);
-  assert.match(view.notices.join("\n"), /no coincide con el nombre del Project/);
-});
-
-test("cancelling a rebind writes nothing and shows the old and new Projects", async () => {
-  const view = ui([/Seleccionar un Project/, /Adicional/], false);
-  await projectMenu(view, "workspace", {
-    status: async () => ({ principal, memory: "found" }), list: async () => [additional],
-    draft: async () => undefined, preview: async () => { throw Error("not a creation"); },
-    bind: async () => { throw Error("no write without approval"); },
-  });
-  assert.equal(view.confirms.length, 1);
-  assert.match(view.confirms[0].message, /Principal.*→ Adicional/);
-  assert.match(view.confirms[0].message, /conservando su identidad y su historial/);
-});
-
-test("reservation only is reported as partial, not as a created Project", async () => {
-  const view = ui([/Crear un Project/, /Generar borrador/]);
-  await projectMenu(view, created.title, {
-    status: async () => ({ memory: "unbound" }), list: async () => [], draft: async () => draft,
-    preview: async () => ({ path: created.path, apply: async () => ({ status: "partial", project: created,
-      effects: { created: false, reserved: true, notesCreated: false } }) }),
-    bind: async () => { throw Error("no automatic binding"); },
-  });
-  assert.match(view.notices.join("\n"), /Carpeta reservada.*no hay ficha confirmada/);
-  assert.doesNotMatch(view.notices.join("\n"), /Project creado|Carpeta vinculada/);
-});
 
 test("select multiple read-only sources, reset them, or cancel without committing", async () => {
   const writes: (readonly string[])[] = [];

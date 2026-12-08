@@ -1,5 +1,7 @@
 // Brain owns Memory interpretation. This module validates the v1 transport and
 // typed receipts; returned context/paths/approvals remain untrusted data.
+import { brainReplyLine } from "../brain-reply-line.ts";
+
 const LEGACY_OPERATIONS = ["capabilities", "resolve", "read", "create", "replace_missing", "update", "accept_external", "inspect_recovery", "recover"] as const;
 export const OPERATIONS = [...LEGACY_OPERATIONS, "update_sections"] as const;
 export type Operation = typeof OPERATIONS[number];
@@ -112,8 +114,9 @@ function observation(v: Value, id: Value) {
       (v.history_bytes !== undefined && (!Array.isArray(v.history_bytes) || !v.history_bytes.every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 255)))) invalid();
 }
 export function decode(bytes: Uint8Array, request: Request, inputLimit: number, outputLimit: number): Response {
-  let text: string; try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); } catch { return invalid(); }
-  if (!text.endsWith("\n") || text.indexOf("\n") !== text.length - 1) invalid();
+  let text: string | undefined;
+  try { text = brainReplyLine(bytes); } catch { return invalid(); }
+  if (text === undefined) invalid();
   const envelope = parse(text);
   if (!record(envelope)) invalid();
   keys(envelope, ["protocol_version", "request_id", "operation", "result"]);

@@ -153,22 +153,35 @@ test("changing the binding groups the two choices and still needs one exact conf
 
 const sheet: ProjectChoice = { id: other.project_id, path: `01-proyectos/orbita-${other.project_id}/Órbita.md`, title: other.title };
 
-test("creating through the new menu preserves preview, filename and approval guards", async () => {
-  for (const variant of ["accepted", "mismatched", "partial"] as const) {
-    let writes = 0, confirms = 0;
-    const notices: string[] = [];
+test("creating through the new menu checks the exact draft and distinguishes partial outcomes from success", async () => {
+  for (const [variant, expectedNotice] of [
+    ["linked", /^Carpeta vinculada/u],
+    ["mismatched", /no coincide con el nombre/u],
+    ["reserved", /^Carpeta reservada.*no hay ficha confirmada[\s\S]*No se confirmó el vínculo/u],
+    ["created", /^Project creado[\s\S]*No se confirmó el vínculo/u],
+  ] as const) {
+    let drafts = 0, writes = 0, confirms = 0;
+    const notices: { message: string; level: string | undefined }[] = [];
     const edited = body + "\n## References\n\nUna referencia.\n";
     const port: ProjectMenuPort = {
       status: async () => ({ memory: "unbound" }),
       list: async () => { throw Error("No catalog needed"); },
-      draft: async input => { assert.equal(input.title, sheet.title); return body; },
+      draft: async input => {
+        assert.deepEqual(input, { title: sheet.title, description: "" });
+        drafts++;
+        return body;
+      },
       preview: async (title, text) => {
         assert.equal(title, sheet.title);
         assert.equal(text, edited);
         return { path: variant === "mismatched" ? sheet.path.replace("Órbita.md", "Proyecto.md") : sheet.path,
           apply: async () => {
+            assert.equal(confirms, 1, "creation requires prior confirmation");
             writes++;
-            if (variant === "partial") return { status: "partial", project: sheet, effects: { created: false, reserved: true, notesCreated: false } };
+            if (variant === "reserved" || variant === "created") {
+              const created = variant === "created";
+              return { status: "partial", project: sheet, effects: { created, reserved: true, notesCreated: created } };
+            }
             return { status: "linked", project: sheet };
           },
         };
@@ -184,10 +197,16 @@ test("creating through the new menu preserves preview, filename and approval gua
         assert.equal(title, "Crear y vincular"); assert.ok(message.includes(sheet.path)); assert.match(message, /primer guardado útil/);
         confirms++; return true;
       },
-      notify(message) { notices.push(message); },
+      notify(message, level) { notices.push({ message, level }); },
     }, sheet.title, port);
-    assert.equal(writes, variant === "mismatched" ? 0 : 1);
-    assert.equal(confirms, writes);
-    assert.match(notices.join("\n"), variant === "partial" ? /Carpeta reservada.*no hay ficha confirmada/ : variant === "mismatched" ? /no coincide con el nombre/ : /Carpeta vinculada/);
+    assert.equal(drafts, 1, variant);
+    assert.equal(writes, variant === "mismatched" ? 0 : 1, variant);
+    assert.equal(confirms, writes, variant);
+    assert.equal(notices.length, 1, variant);
+    const [{ message, level }] = notices;
+    assert.equal(level, variant === "linked" ? "info" : "warning", variant);
+    assert.match(message, expectedNotice, variant);
+    if (variant !== "linked") assert.doesNotMatch(message, /Carpeta vinculada/u, variant);
+    if (variant === "reserved") assert.doesNotMatch(message, /Project creado/u);
   }
 });

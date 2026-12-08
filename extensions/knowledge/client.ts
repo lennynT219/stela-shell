@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
+import { brainReplyLine } from "../brain-reply-line.ts";
 import { minimalEnvironment } from "../memory/client.ts";
 import { configuredVaultGuard } from "../memory/configuration.ts";
 import { selectExecutable, resolveExecutable } from "../memory/executable.ts";
@@ -19,8 +20,8 @@ const bytes = (v: unknown, max: number): v is string => typeof v === "string" &&
 
 export function decodeReceipt(output: Uint8Array, requestId: string, op: Operation, args: ObjectValue): ObjectValue {
   const invalid = () => { throw new Error("Invalid Brain notes receipt"); };
-  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(output);
-  if (!text.endsWith("\n") || text.indexOf("\n") !== text.length - 1) return invalid();
+  const text = brainReplyLine(output);
+  if (text === undefined) return invalid();
   const envelope = parse(text);
   if (!record(envelope) || !exact(envelope, "protocol_version", "request_id", "result") ||
       envelope.protocol_version !== 1 || envelope.request_id !== requestId || !record(envelope.result)) return invalid();
@@ -80,12 +81,10 @@ export function resolveScope(cwd: string, source: NodeJS.ProcessEnv) {
   return { valid, call: makeCall(executable, cwd, env) };
 }
 
-export function makeCall(executable: string, cwd: string, env: NodeJS.ProcessEnv): Call {
+function makeCall(executable: string, cwd: string, env: NodeJS.ProcessEnv): Call {
   return (operation, args, signal) => brainCall(executable, cwd, env, "notes", operation, args, signal,
-    writing(operation), decodeReceiptFor(operation));
+    writing(operation), (output, id, submitted) => decodeReceipt(output, id, operation, submitted));
 }
-
-const decodeReceiptFor = (op: Operation) => (output: Uint8Array, id: string, args: ObjectValue) => decodeReceipt(output, id, op, args);
 
 /** Shared bounded one-shot transport; callers own the operation and receipt schema. */
 export async function brainCall(executable: string, cwd: string, env: NodeJS.ProcessEnv,
