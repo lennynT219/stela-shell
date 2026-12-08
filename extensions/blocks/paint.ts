@@ -17,7 +17,7 @@ export interface Drawing extends ColorTools {
   getLanguageFromPath?(path: string): string | undefined;
 }
 export const empty: Component = { render: () => [], invalidate() {} };
-export function titleIcon(draw: Drawing, family: Family, tool: Tool | undefined, ink: Color, margin?: number, width?: number) {
+function titleIcon(draw: Drawing, family: Family, tool: Tool | undefined, ink: Color, margin?: number, width?: number) {
   const fallback = FAMILIES[family][0];
   return tool && draw.cardIcon ? draw.cardIcon(tool,fallback,ink,margin,width) : fallback;
 }

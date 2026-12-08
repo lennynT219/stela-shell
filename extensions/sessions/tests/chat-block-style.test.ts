@@ -87,7 +87,14 @@ const palettes = [
 const ansi = (value: string | number) => typeof value === "string" ? `2;${regularInk(value)}` : `5;${value}`;
 const fg = (value: string|number) => `\x1b[38;${ansi(value)}m`;
 
-test("table A keeps the exact RGB stripes, logical wraps, alignment and OSC 8 at 38 and 88 columns",withPi,async()=>{
+function assertFill(f: Awaited<ReturnType<typeof fixture>>, row: string, span: number, swatch: string | number) {
+  const paint = ansi(swatch);
+  assert.notEqual(f.bgAt(row,1),paint,"leave the margin outside the block unpainted");
+  for (let x=2; x<2+span; x++) assert.equal(f.bgAt(row,x),paint,`background at column ${x}: ${f.ui.stripTerminalSequences(row)}`);
+  assert.notEqual(f.bgAt(row,2+span),paint,"the background ends with the block, not the chat");
+}
+
+test("table A keeps its palette, padding per logical row, alignment and OSC 8 at 38 and 88 columns",withPi,async()=>{
   const f = await fixture();
   f.chat.addChild(new f.host.AssistantMessageComponent(message(content)));
   try {
@@ -97,21 +104,30 @@ test("table A keeps the exact RGB stripes, logical wraps, alignment and OSC 8 at
         const {rows,plain} = f.screen(width);
         const h = plain.findIndex(l=>l.includes("Imagen") && l.includes("Ancho")), a = plain.findIndex(l=>l.includes("Fondo azul"));
         const b = plain.findIndex(l=>l.includes("Morado") && l.includes("240")), c = plain.findIndex(l=>l.includes("Gris de reserva"));
-        assert.ok(h>=0 && a===h+2 && b>a && c>b,plain.join("\n"));
-        assert.equal(plain[h-1].trim(),"⧉ Copiar tabla");
-        assert.ok(/^ *─+$/u.test(plain[h+1])); assert.ok(rows[h+1].includes(fg(rule)));
-        assert.doesNotMatch(plain.slice(h,c+1).join("\n"),/[┌┐│└┘├┤┼]/u);
-        for (const [y,tone] of [[h,head],[a,even],[c,even]] as const) {
-          assert.equal(f.bgAt(rows[y],2),ansi(tone)); assert.equal(f.bgAt(rows[y],width-2),ansi(tone));
-        }
+        // 6 + 30 + 5 content cells, two gaps of two and two insets of two.
+        const span = Math.min(49,width-3), wrapped = width===38 ? 2 : 1;
+        assert.ok(h>=2,plain.join("\n"));
+        assert.deepEqual([a,b,c],[h+3,h+6,h+8+wrapped]);
+        assert.equal(plain[h-2].trim(),"⧉ Copiar tabla");
+        assert.equal(plain[h-1],"");
+        assert.equal(plain[h+1].trim(),"─".repeat(span));
+        assert.ok(rows[h+1].includes(fg(rule)));
+        assert.doesNotMatch(plain.slice(h,c+2).join("\n"),/[┌┐│└┘├┤┼]/u);
+        for (const y of [h-1,h]) assertFill(f,rows[y],span,head);
+        assertFill(f,rows[h+1],span,even);
         assert.match(rows[h],/\x1b\[1m/u);
-        assert.equal(c-b,width===38?2:1);
-        for(let y=b;y<c;y++) {
-          assert.equal(f.bgAt(rows[y],2),ansi(odd)); assert.equal(f.bgAt(rows[y],width-2),ansi(odd));
+        for (const [start,height,tone] of [[a,1,even],[b,wrapped,odd],[c,1,even]] as const) {
+          assert.equal(plain[start-1],"");
+          assert.equal(plain[start+height],"");
+          for (let y=start-1; y<=start+height; y++) assertFill(f,rows[y],span,tone);
+        }
+        assert.equal(f.bgAt(rows[c+2],2),undefined,"no extra margin at the foot of the table");
+        for (let y=b; y<b+wrapped; y++) {
           const start = y===b ? plain[y].indexOf("Morado") : plain[y].search(/\S/u);
+          assert.ok(start>=0,"the wrapped link has no intervening blank line");
           assert.equal(f.ui.getOsc8LinkAtColumn(rows[y],start),url);
         }
-        for(const y of [a,b,c]) assert.equal(plain[y].length,plain[h].length,"right-aligned cells share the end of the header");
+        for (const y of [h,a,b,c]) assert.equal(f.ui.visibleWidth(plain[y]),span,"the two right insets balance the two outer columns");
       }
     }
     f.resizeTheme("dark","truecolor");
@@ -119,11 +135,13 @@ test("table A keeps the exact RGB stripes, logical wraps, alignment and OSC 8 at
     f.chat.addChild(new f.host.AssistantMessageComponent(message("| A | Una cabecera larga que se debe envolver | Z |\n| --- | :---: | ---: |\n| Uno | x | 1 |")));
     const wrappedHead = f.screen(38);
     const first = wrappedHead.plain.findIndex(l=>l.includes("Una cabecera")), separator = wrappedHead.plain.findIndex(l=>/^ *─+$/u.test(l));
-    assert.ok(first>=0 && separator>first+1);
-    for (let y=first;y<separator;y++) assert.equal(f.bgAt(wrappedHead.rows[y],2),ansi("294760"),"every header fragment precedes the rule");
+    assert.ok(first>=2 && separator>first+1);
+    assert.equal(wrappedHead.plain[first-1],"");
+    for (let y=first-1; y<separator; y++) assertFill(f,wrappedHead.rows[y],35,"294760");
+    assert.equal(wrappedHead.plain[separator+1],"");
     // Thirty-five inner cells minus four margin cells and four gap cells leaves 3+22+2.
     // The center is at the two outer cells, two inner cells, first column and gap, then ten spaces.
-    assert.equal(wrappedHead.plain[separator+1].indexOf("x"),19);
+    assert.equal(wrappedHead.plain[separator+2].indexOf("x"),19);
   } finally {f.stop();}
 });
 
@@ -138,14 +156,16 @@ test("Sonda uses Pi's grammar and approved inks, not the active theme's syntax o
       for (const width of [38,88]) {
         const {rows,plain} = f.screen(width);
         const start = plain.findIndex(l=>l.includes("TypeScript")), end = plain.findIndex(l=>l.trim()==="}");
-        assert.ok(start>=0 && end>start,plain.join("\n"));
+        assert.ok(start>0 && end>start,plain.join("\n"));
+        // The longest line is 39 cells, plus Pi's two-cell indent, a three-cell tab and the right inset.
+        const span = Math.min(45,width-3);
         assert.match(plain[start],/TypeScript +⧉ Copiar código/u);
         assert.doesNotMatch(plain.slice(start,end+2).join("\n"),/```/u);
-        for(let y=start;y<=end;y++) {
-          assert.equal(f.bgAt(rows[y],2),ansi(fill)); assert.equal(f.bgAt(rows[y],width-2),ansi(fill));
-          assert.notEqual(f.bgAt(rows[y],0),ansi(fill),"the left edge is not the code fill");
+        for (let y=start-1; y<=end+1; y++) {
+          assertFill(f,rows[y],span,fill);
+          assert.notEqual(f.bgAt(rows[y],0),ansi(fill),"the reply edge is not the code fill");
         }
-        assert.equal(plain[start+3].trim(),"","a blank code row is still painted");
+        assert.equal(plain[start+3],"","a blank code row is still painted");
         const body = rows.slice(start+1,end+1).join("\n");
         for (const [ink, fragment] of [[keyword,"function"],[fn,"etiqueta"],[type,"number"],[string,'"Ancha"'],[number,"480"],[comment,"// Medidas"]] as const) {
           assert.ok(body.includes(fg(ink)+fragment),`${theme}/${mode} uses Sonda for ${fragment}`);

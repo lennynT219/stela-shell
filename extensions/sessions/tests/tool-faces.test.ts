@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { portraitSignatures, runPortraitFixture } from "./fixtures/portrait-signatures.ts";
+import { svgOracle } from "./fixtures/svg-oracle.ts";
 import { TOOLS, type Tool } from "../../blocks/families.ts";
 import { ToolFaces, observeToolFaces } from "../mascot-tool-calls.ts";
 import { PANEL_BANDS, PANEL_PNG } from "../mascot-static-art.ts";
 import { TOOL_TILES } from "../mascot-tool-art.ts";
 
 const call = (toolCallId: string, toolName: string, parentToolCallId?: string) => ({ toolCallId, toolName, parentToolCallId });
-const fixture = (file: string) => fileURLToPath(new URL(`./fixtures/${file}`, import.meta.url));
 
 test("exactly the atlas tools have a face; an unrecognized call never borrows another icon", () => {
   assert.equal(Object.keys(TOOLS).length, 23);
@@ -46,12 +44,10 @@ test("only a mounted TUI session owns faces; cleanup and navigation don't replay
   emit("session_shutdown", {}); emit("tool_execution_start", two); assert.equal(fresh.visible, undefined);
 });
 
-test("all 23 eye-blue silhouettes match their atlas glyphs and each banded face recomposes the full PNG", t => {
-  const run = spawnSync("python3", ["-B", fixture("tool-face-art.py")], {
-    input: JSON.stringify({ base: PANEL_PNG, bands: PANEL_BANDS, faces: TOOL_TILES }), encoding: "utf8", timeout: 45_000,
-  });
-  if ((run.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT" || run.status === 77) return t.skip("Python, Pillow or rsvg-convert unavailable");
-  assert.ifError(run.error); assert.equal(run.status, 0, run.stderr);
+test("all 23 eye-blue silhouettes match their atlas glyphs and each banded face recomposes the full PNG", { timeout: 55_000 }, async t => {
+  const out = await svgOracle(t, new URL("./fixtures/tool-face-art.py", import.meta.url),
+    [JSON.stringify({ base: PANEL_PNG, bands: PANEL_BANDS, faces: TOOL_TILES })], 45_000);
+  if (out !== undefined) assert.match(out, /23 atlas eye-blue glyphs/);
 });
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;

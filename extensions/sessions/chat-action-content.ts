@@ -23,7 +23,7 @@ const inline = (token: Token): string => {
 };
 
 /** Logical GFM cells, not columns or line wrapping from the terminal. */
-export function tableText(token: Token) {
+function tableText(token: Token) {
   const {header, rows} = token;
   if (!Array.isArray(header) || !header.length || !Array.isArray(rows)) return;
   return [header, ...rows].map(row => header.map((_, i) => {

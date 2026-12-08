@@ -73,7 +73,8 @@ else:
                     raise AssertionError(f'{case}: {str(error).split("; last frame=")[0]}; calls: '
                                          f'{calls.read_text() if calls.exists() else "none"}; reply: '
                                          f'{reply.read_text() if reply.exists() else "none"}; {t.log[-300:]}') from None
-                t.key(b'\x1b')
+                # The lateral Panel leaves the editor focused, so Esc only closes the modal view.
+                t.key(TOGGLE if width >= 112 else b'\x1b')
                 t.wait(lambda ls,d: not has(ls,'Brain ✦') and has(ls,DRAFT) and d==DRAFT, 'closed without modifying the draft')
             if calls_expected: assert calls.read_text().splitlines() == ['projects principal_title']
             else: assert not calls.exists(), 'trust or tool restriction was bypassed'

@@ -34,22 +34,37 @@ test("Panel: unknown, observed absence and evidence are independent; optional se
   }
 });
 
-test("Git from a subfolder: unique paths across index/worktree, untracked files not directories, unchanged index",async()=>{
+test("Git from a subfolder: branch states, binary and unique file counts, unchanged index",async()=>{
   const root=realpathSync.native(mkdtempSync(join(tmpdir(),"ss-panel-paths-"))),sub=join(root,"sub"); mkdirSync(sub);
   const git=(...args:string[])=>execFileSync("git",["-c","user.name=Fixture","-c","user.email=t@example.invalid","-c","commit.gpgsign=false",...args],{cwd:root});
   const sample=()=>readGitSummary(sub,AbortSignal.timeout(10000));
   try {
-    assert.equal(await sample(),undefined); git("init","-q","-b","main");writeFileSync(join(sub,"old file"),"one\n");git("add",".");
-    assert.equal((await sample())?.tracked,1);git("commit","-qm","baseline");git("switch","-qc","upstream");git("commit","--allow-empty","-qm","upstream");
-    git("switch","-q","main");git("branch","--set-upstream-to=upstream"); for (const label of ["one","two"]) git("commit","--allow-empty","-qm",label);
+    assert.equal(await sample(),undefined);
+    git("init","-q","-b","main");writeFileSync(join(sub,"old file"),"one\n");git("add",".");
+    writeFileSync(join(sub,"new A"),"untracked");
+    const unborn=await sample();
+    assert.deepEqual([unborn?.branch,unborn?.ahead,unborn?.behind,unborn?.tracked,unborn?.untracked],["main",undefined,undefined,1,1]);
+
+    const binary=join(sub,"binary");
+    writeFileSync(binary,Buffer.from([0,1,2]));git("add","sub/binary");git("commit","-qm","baseline");
+    git("branch","upstream");git("branch","--set-upstream-to=upstream");
+    writeFileSync(binary,Buffer.from([0,1,2,3]));
+    const aligned=await sample();
+    assert.deepEqual([aligned?.branch,aligned?.ahead,aligned?.behind,aligned?.tracked,aligned?.untracked],["main","0","0",1,1]);
+
+    git("switch","-q","upstream");git("commit","--allow-empty","-qm","upstream");git("switch","-q","main");
+    for (const label of ["one","two"]) git("commit","--allow-empty","-qm",label);
     git("mv","sub/old file","renamed file");writeFileSync(join(root,"renamed file"),"one\ntwo\n");
-    writeFileSync(join(root,"next"),"stage"); git("add","next"); writeFileSync(join(root,"next"),"not staged");
-    for (const file of ["new A","new B"]) writeFileSync(join(sub,file),"untracked");
+    writeFileSync(join(root,"next"),"stage");git("add","next");writeFileSync(join(root,"next"),"not staged");
+    writeFileSync(join(sub,"new B"),"untracked");
     const index=join(root,".git","index"), before=readFileSync(index);
     const g=await sample(); assert.equal(g?.root.replaceAll("\\","/").toLowerCase(),root.replaceAll("\\","/").toLowerCase());
-    assert.deepEqual([g?.branch,g?.ahead,g?.behind,g?.tracked,g?.untracked],["main","2","1",2,2]);assert.deepEqual(readFileSync(index),before);
-    git("update-ref","-d","refs/heads/upstream");assert.equal((await sample())?.ahead,undefined);
-    git("checkout","--detach","-q");assert.match((await sample())!.branch,/^HEAD@[\da-f]{7}$/u);
+    // Binary, rename, and staged/unstaged file count once each; new files share one directory.
+    assert.deepEqual([g?.branch,g?.ahead,g?.behind,g?.tracked,g?.untracked],["main","2","1",3,2]);assert.deepEqual(readFileSync(index),before);
+    git("update-ref","-d","refs/heads/upstream");
+    const lost=await sample(); assert.deepEqual([lost?.branch,lost?.ahead,lost?.behind],["main",undefined,undefined]);
+    git("checkout","--detach","-q");
+    assert.equal((await sample())?.branch,`HEAD@${git("rev-parse","HEAD").toString("utf8").trim().slice(0,7)}`);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 

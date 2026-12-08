@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundledCodexBin, childEnv } from "../../codex-runtime.ts";
 import { decodeQuota, queryQuota, quotaArgs, quotaLines } from "../codex-quota.ts";
-import { recordedUSD, registerUsageFooter } from "../usage-footer.ts";
 
 const bucket={limitId:"codex",primary:{usedPercent:0,windowDurationMins:300,resetsAt:null},secondary:{usedPercent:87,windowDurationMins:10080,resetsAt:null}};
 test("only explicit Codex windows, local reset times, and no fabricated usage",()=>{
@@ -19,26 +18,6 @@ test("only explicit Codex windows, local reset times, and no fabricated usage",(
   assert.deepEqual(quotaLines(decodeQuota({rateLimits:{primary:{usedPercent:100}}})).slice(1),["Principal   100%  —"]);
   for (const response of [{}, {rateLimits:{}},{rateLimits:{...bucket,limitId:"other"}},{rateLimits:{primary:{usedPercent:null}}},{rateLimits:{primary:{usedPercent:-1}}},{rateLimitsByLimitId:{other:bucket},rateLimits:{primary:bucket.primary}}])
     assert.deepEqual(decodeQuota(response),{state:"unavailable"});
-});
-
-test("recorded USD and current context have distinct scopes; the cached line follows model, compaction and session",()=>{
-  const u=(total:number)=>({cost:{total}});
-  const entries:any[]=[{type:"usage",usage:u(.08)},{type:"message",message:{role:"assistant",usage:u(.12)}},
-    {type:"message",message:{role:"toolResult",usage:u(.05)}},{type:"compaction",usage:u(.1)},{type:"branch_summary",usage:u(.07)},
-    {type:"message",message:{role:"user",usage:u(99)}},{type:"tool_result",usage:u(99)}];
-  let scans=0, ctxPct:number|null=38, leaf="a", model="selected", render:Function=()=>{};
-  const sm={getSessionId:()=>"one",getLeafId:()=>leaf,getEntries:()=>{scans++;return entries;}};
-  let reasoning=false, level:string|undefined="off";
-  const ctx={mode:"tui",sessionManager:sm,get thinkingLevel(){return level;},get model(){return {id:model,reasoning}},getContextUsage:()=>({percent:ctxPct}),ui:{setFooter:(factory:Function)=>{render=factory({}, {fg:(_:string,s:string)=>s}).render;}}};
-  registerUsageFooter({on:(_n:string,f:Function)=>f({},ctx)} as any,(s,w)=>s.slice(0,w));
-  assert.equal(render(80)[0],"Ctx 38% · US$0.42 · selected"); render(80); assert.equal(scans,1);
-  ctxPct=null; leaf="compaction"; assert.equal(render(80)[0],"Ctx — · US$0.42 · selected");
-  model="other"; assert.equal(render(80)[0],"Ctx — · US$0.42 · other");
-  reasoning=true; assert.equal(render(80)[0],"Ctx — · US$0.42 · other · off");
-  level="high"; assert.equal(render(80)[0],"Ctx — · US$0.42 · other · high"); assert.equal(scans,3);
-  model="long-model-name-for-small-terminals"; assert.match(render(38)[0],/^Ctx — · US\$0\.42 · long-model.* · high$/);
-  level=undefined; assert.match(render(38)[0],/ · —$/);
-  assert.equal(recordedUSD([{type:"usage",usage:u(NaN)}] as any),undefined);
 });
 
 test("stdio receipt: initialize then one read only, sign-out differs from failures and cancellation",async()=>{

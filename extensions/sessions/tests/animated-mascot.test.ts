@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { Tool } from "../../blocks/families.ts";
 import { SLEEP, SPIN, THINK, WAKE } from "../mascot-sequence-art.ts";
 import { FrameAlarm, MascotClock, framePNGs, type Frame } from "../mascot-sequences.ts";
+import { svgOracle } from "./fixtures/svg-oracle.ts";
 
 const tools = Object.keys(SPIN) as Tool[];
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
@@ -67,9 +68,8 @@ test("independent SVG key poses and all rotating atlas instruments match the dec
     yield row("calm","",0,"calm");
     for (const tool of tools) for (const [i,f] of [tool,...SPIN[tool]].entries()) yield row("tool",tool,i,f);
   }
-  try { const r=await python([fixture("animated-art.py")],rows(),70_000);
-    if (r.status===77) return t.skip("Pillow or rsvg-convert unavailable"); assert.match(r.out,/23 fixed eye-blue glyphs/);
-  } catch (e) { if ((e as NodeJS.ErrnoException).code==="ENOENT") return t.skip("Python unavailable"); throw e; }
+  const out = await svgOracle(t, new URL("./fixtures/animated-art.py", import.meta.url), rows(), 70_000);
+  if (out !== undefined) assert.match(out, /23 fixed eye-blue glyphs/);
 });
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;

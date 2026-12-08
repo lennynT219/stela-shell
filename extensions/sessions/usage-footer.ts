@@ -13,7 +13,7 @@ export interface EditorCaption {
 type Entry = ReturnType<ExtensionContext["sessionManager"]["getEntries"]>[number];
 
 /** Same session scope and usage-bearing entry kinds as Pi's native footer, not just the active branch. */
-export function recordedUSD(entries: readonly Entry[]): number | undefined {
+function recordedUSD(entries: readonly Entry[]): number | undefined {
   let sum = 0;
   for (const e of entries) {
     const usage = e.type === "usage" || e.type === "compaction" || e.type === "branch_summary" ? e.usage :
@@ -54,12 +54,6 @@ function narrowCore(context: readonly FooterPart[], cost: string, model: string,
   if (room>0) return [...base,footerText(" │ "),footerText(clip(model,room,space),"model"),...tail];
   if (room===0 && details.length) return [...base,footerText(" │ "),...tail.slice(1)];
   return [footerText(clip(footerPlain([...base,...tail]),space.width,space))];
-}
-
-export function formatUsageLine(context: string, cost: string, model: string, details: readonly string[],
-  width: number, cells: LineSpace["cells"], truncate: Truncate): string {
-  const parts=[footerText(context)], levels=details.map(s=>footerText(s)), space={width,cells,truncate};
-  return footerPlain(fitCore(parts,cost,model,levels,space) ?? narrowCore(parts,cost,model,levels,space));
 }
 
 interface UsageFields {

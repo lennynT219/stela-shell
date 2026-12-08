@@ -22,8 +22,9 @@ def check(remap):
         if remap: args[args.index('fullscreen')] = 'regular'
         term = Terminal(root, env, 't-test', 'Hint', args)
         hint = 'Intro: ahora · ' + ('F4' if remap else 'Alt+Intro') + ': después'
+        now, later = 'En cola · ahora: ', 'En cola · después: '
         def state(draft, show, pending=None):
-            return term.wait(lambda lines,d: d==draft and ((any(s.strip()==hint for s in lines)) if show else not has(lines, ': ahora'))
+            return term.wait(lambda lines,d: d==draft and ((any(s.strip()==hint or s.strip().endswith('Trabajando · '+hint) for s in lines)) if show else not has(lines, ': ahora'))
                              and (not pending or has(lines,pending)), f'draft={draft}, hint={show}, pending={pending}')
         try:
             state('', False); term.paste('BUSY'); state('BUSY', False); term.key(b'\r')
@@ -32,10 +33,13 @@ def check(remap):
             term.paste('!echo'); state('!echo', False); term.key(b'\x15'); state('', False)
             term.paste('orientación'); state('orientación', True); term.size(38); state('orientación', True)
             term.key(b'\x07'); lines=state('orientación revisada', True)
-            assert not has(lines, 'Steering:') and not has(lines, 'Follow-up:')
-            term.key(b'\r'); state('', False, 'Steering: orientación revisada')
+            assert not has(lines, now) and not has(lines, later)
+            term.key(b'\r'); state('', False, now+'orientación')
+            # The longer translated preview can clip at 38 columns, not change the queued text.
+            term.size(84); state('', False, now+'orientación revisada'); term.size(38)
             term.paste('revisión'); state('revisión', True); term.key(b'\x1bOS' if remap else b'\x1b\r')
-            lines=state('', False, 'Follow-up: revisión'); assert has(lines, 'Steering: orientación')
+            lines=state('', False, later+'revisión'); assert has(lines, now+'orientación')
+            assert not has(lines, 'Steering:') and not has(lines, 'Follow-up:')
             assert not has(lines, 'Este chat') and not has(lines, 'Destino:')
             term.paste('/fixture-release'); state('/fixture-release', False); term.key(b'\r'); state('',False,'HOLD_RELEASED')
             term.paste('otro borrador'); state('otro borrador',False,'UNEXPECTED_RECEIVER_INPUT')
