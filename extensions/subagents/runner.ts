@@ -14,7 +14,7 @@ export const RESULT_BYTES = 8 * 1024;
 const MAX_FRAME_BYTES = 1024 * 1024;
 const MAX_STREAM_BYTES = 16 * 1024 * 1024;
 
-export interface Launch { command: string; prefix: string[]; resourceArgs: string[] }
+export interface Launch { command: string; prefix: string[]; resourceArgs: string[]; agentDir?: string }
 export interface Scope { roots: Array<{ path: string; directory: boolean }>; tools: string[] }
 export interface RunOptions {
   assignment: Assignment;
@@ -76,8 +76,16 @@ export function pathInScope(path: string, cwd: string, scope: Scope): boolean {
   } catch { return false; }
 }
 
+function verifyAgentDir(path: string | undefined): string {
+  try {
+    if (path && isAbsolute(path) && resolve(path) === path && statSync(path).isDirectory()) return path;
+  } catch { /* Fail closed without exposing the profile location. */ }
+  throw new Error("Cannot verify the effective Pi profile; delegation was not started.");
+}
+
 /** Only native Pi launches are supported. Never silently fall back to another pi on PATH. */
-export function resolveLaunch(argv = process.argv, execPath = process.execPath): Launch {
+export function resolveLaunch(argv = process.argv, execPath = process.execPath,
+  effectiveAgentDir = process.env.PI_CODING_AGENT_DIR): Launch {
   const script = argv[1] && existsSync(argv[1]) ? realpathSync(argv[1]) : undefined;
   let prefix: string[];
   if (/^(node|bun)(\.exe)?$/i.test(basename(execPath))) {
@@ -90,16 +98,28 @@ export function resolveLaunch(argv = process.argv, execPath = process.execPath):
     if (!/^pi(\.exe)?$/i.test(basename(execPath))) throw new Error("Unsupported Pi executable; no fallback was attempted.");
     prefix = [];
   }
+  // Pi consumes --agent-dir before parsing other options and exports an absolute
+  // PI_CODING_AGENT_DIR. Inherit the resolved directory, not the raw spelling
+  // (which may be relative to a different cwd), and never fall back to another profile.
+  const args = argv.slice(2);
+  let agentDir: string | undefined;
+  for (let i = 0; i < args.length && args[i] !== "--"; i++) {
+    if (args[i] !== "--agent-dir") continue;
+    if (!args[i + 1] || args[i + 1].startsWith("-")) throw new Error("Missing parent option value: --agent-dir");
+    agentDir ??= verifyAgentDir(effectiveAgentDir);
+    args.splice(i, 2);
+    i--;
+  }
   const resourceArgs: string[] = [];
   const retainedValues = new Set(["-e", "--extension", "--system-prompt", "--append-system-prompt", "--skill", "--prompt-template", "--theme"]);
   const retainedFlags = new Set(["-ne", "--no-extensions", "-ns", "--no-skills", "-np", "--no-prompt-templates", "--no-themes", "-nc", "--no-context-files", "--no-mcp"]);
   const skippedValues = new Set(["--mode", "--provider", "--model", "--thinking", "--models", "--session", "--session-id", "--session-dir", "--fork", "-n", "--name", "-t", "--tools", "-xt", "--exclude-tools", "--tui-mode", "--use-theme", "--ss-tasks-concurrency"]);
   const skippedFlags = new Set(["-p", "--print", "-c", "--continue", "-r", "--resume", "--no-session", "-nt", "--no-tools", "-nbt", "--no-builtin-tools", "-a", "--approve", "-na", "--no-approve", "--offline", "--verbose"]);
-  for (let i = 2; i < argv.length; i++) {
-    const arg = argv[i];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
     if (arg === "--") break;
     if (retainedValues.has(arg) || skippedValues.has(arg)) {
-      const value = argv[++i];
+      const value = args[++i];
       if (!value) throw new Error(`Missing parent option value: ${arg}`);
       if (retainedValues.has(arg)) {
         // Re-resolving remote -e sources could install or update packages. Do not do it.
@@ -111,7 +131,7 @@ export function resolveLaunch(argv = process.argv, execPath = process.execPath):
       throw new Error(`Cannot safely inherit parent option ${arg}; delegation was not started.`);
     }
   }
-  return { command: execPath, prefix, resourceArgs };
+  return { command: execPath, prefix, resourceArgs, ...(agentDir ? { agentDir } : {}) };
 }
 
 export function childArguments(options: RunOptions): string[] {
@@ -275,10 +295,9 @@ export async function runChild(options: RunOptions): Promise<RunResult> {
       }
     };
     try {
-      managed = spawnManaged(options.launch.command, childArguments(options), {
-        cwd: options.cwd,
-        env: { ...(options.env ?? process.env), [CHILD_MARKER]: "1", [CHILD_SCOPE]: JSON.stringify(options.scope), PI_OFFLINE: "1" },
-      });
+      const env: NodeJS.ProcessEnv = { ...(options.env ?? process.env), [CHILD_MARKER]: "1", [CHILD_SCOPE]: JSON.stringify(options.scope), PI_OFFLINE: "1" };
+      if (options.launch.agentDir) env.PI_CODING_AGENT_DIR = verifyAgentDir(options.launch.agentDir);
+      managed = spawnManaged(options.launch.command, childArguments(options), { cwd: options.cwd, env });
       child = managed.child;
     } catch (error) {
       reason = `Could not spawn child: ${String(error)}`;

@@ -31,7 +31,7 @@ function promptHandler(helper: boolean): PromptHandler {
 
 test("the primary prompt keeps the incoming instructions and FARO, then adds one separate chat convention on each turn", () => {
   const prompt = promptHandler(false);
-  assert.match(chat, /^# StelaShell chat responses\n/u);
+  assert.match(chat, /^# StelaShell chat responses\r?\n/u);
   for (const base of ["Original system prompt", "New base from Pi"]) {
     assert.deepEqual(prompt(Object.freeze({ systemPrompt: base })), { systemPrompt: `${base}\n\n${method}\n\n${chat}` });
   }
@@ -70,7 +70,7 @@ test("native Pi sends the convention on three turns and preserves the provider t
     for (const prompt of prompts) {
       assert.ok(prompt.startsWith(base));
       assert.ok(prompt.endsWith(`\n\n${method}\n\n${chat}`));
-      assert.equal(prompt.split("\n# StelaShell chat responses\n").length, 2);
+      assert.equal(prompt.match(/^# StelaShell chat responses\r?$/gmu)?.length, 1);
     }
     const replies = result.stdout.trim().split("\n").map(line => JSON.parse(line))
       .filter(event => event.type === "message_end" && event.message.role === "assistant")

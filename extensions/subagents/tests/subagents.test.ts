@@ -72,9 +72,10 @@ test("FARO verification and delegation instructions reach the parent tool and bo
   registerSubagents(h.pi, { env: {} });
   const base = "Existing host permissions and instructions.";
   const method = readFileSync(new URL("../../method/assets/method.md", import.meta.url), "utf8").trim();
+  const chat = readFileSync(new URL("../../method/assets/chat-response.md", import.meta.url), "utf8").trim();
   const event = { systemPrompt: base };
   const injected = await h.emit("before_agent_start", event);
-  assert.equal(injected.systemPrompt, `${base}\n\n${method}`);
+  assert.equal(injected.systemPrompt, `${base}\n\n${method}\n\n${chat}`);
   assert.equal(event.systemPrompt, base);
   assert.match(injected.systemPrompt, /without waiting for the user to request subagents/);
   assert.match(injected.systemPrompt, /When `ss_tasks_delegate` is available/);

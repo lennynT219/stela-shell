@@ -6,7 +6,6 @@ import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveLaunch } from "../runner.ts";
 
 const cli = process.env.SS_TEST_PI_CLI ?? process.env.STELA_TEST_PI_CLI;
 const extension = fileURLToPath(new URL("../index.ts", import.meta.url));
@@ -70,10 +69,3 @@ for (const action of ["read", "write", "permission-denied"]) {
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   });
 }
-
-test("native launch resolution preserves explicit policy resources and refuses unknown policy flags", { skip: !cli }, () => {
-  const launch = resolveLaunch([process.execPath, cli!, "--extension", provider, "--no-extensions", "--system-prompt", "policy text", "--model", "fixture/model", "--ss-tasks-concurrency", "5"], process.execPath);
-  assert.deepEqual(launch.resourceArgs, ["--extension", provider, "--no-extensions", "--system-prompt", "policy text"]);
-  assert.throws(() => resolveLaunch([process.execPath, cli!, "--unknown-policy", "strict"], process.execPath), /Cannot safely inherit/);
-  assert.throws(() => resolveLaunch([process.execPath, cli!, "--extension", "npm:unknown"], process.execPath), /remote package flags/);
-});

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { processSpec, requireWindowsHelper, spawnManaged, WINDOWS_JOB_HELPER, POSIX_SUPERVISOR } from "../processes.ts";
+import { processSpec, requireWindowsHelper, spawnManaged, WINDOWS_JOB_HELPER } from "../processes.ts";
 
 const treeFixture = fileURLToPath(new URL("./fixtures/process-tree.mjs", import.meta.url));
 const ownerFixture = fileURLToPath(new URL("./fixtures/managed-owner.mjs", import.meta.url));
@@ -16,12 +16,12 @@ const nativeSkip = process.platform !== "win32" ? "Windows Job Object integratio
 test("POSIX process plan reuses the owner runtime for the private-channel supervisor", () => {
   const args = ["a b", "ñ🙂", "literal & | $ % !", ""];
   const plan = processSpec("/usr/bin/node", args, "linux");
+  const supervisor = new URL("../posix-supervisor.mjs", import.meta.url);
   assert.equal(plan.command, process.execPath);
-  assert.equal(plan.args[0], "--eval");
-  assert.ok(plan.args[1].includes(new URL("../posix-supervisor.mjs", import.meta.url).href));
-  assert.ok(!plan.args.includes(args[0]), "launch data is sent only after the supervisor handshake");
+  assert.deepEqual(plan.args, ["--eval", `import(${JSON.stringify(supervisor.href)})`],
+    "only the supervisor is loaded before the handshake");
   assert.equal(plan.detached, true);
-  assert.ok(existsSync(POSIX_SUPERVISOR));
+  assert.ok(statSync(supervisor).isFile(), "the planned supervisor is a regular file");
 });
 
 test("Windows process plan uses the fixed controller and preserves argv without a shell", () => {

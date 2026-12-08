@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 // Resolve the checkout even when the extension is loaded through a profile link.
 export const WINDOWS_JOB_HELPER = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "../../native/windows-job/target/release/stela-job.exe");
 export const WINDOWS_HELPER_BUILD = "cargo build --locked --release --manifest-path native/windows-job/Cargo.toml";
-export const POSIX_SUPERVISOR = fileURLToPath(new URL("./posix-supervisor.mjs", import.meta.url));
 
 export interface ProcessSpec {
   command: string;
@@ -95,12 +94,9 @@ function spawnPosix(command: string, args: string[], options: { cwd: string; env
 
 /** Shared pipes and argv; only process ownership/termination varies by OS. */
 export function spawnManaged(command: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }): ManagedProcess {
-  const windows = process.platform === "win32";
-  if (!windows) return spawnPosix(command, args, options);
-  if (windows) {
-    requireWindowsHelper();
-    if (!statSync(command).isFile()) throw new Error("The parent executable is not a regular file.");
-  }
+  if (process.platform !== "win32") return spawnPosix(command, args, options);
+  requireWindowsHelper();
+  if (!statSync(command).isFile()) throw new Error("The parent executable is not a regular file.");
   const spec = processSpec(command, args);
   const child = spawn(spec.command, spec.args, {
     ...options,
@@ -113,11 +109,9 @@ export function spawnManaged(command: string, args: string[], options: { cwd: st
   const signal = (kind: NodeJS.Signals) => {
     if (!child.pid || cleaned) return;
     try {
-      if (windows) {
-        // Terminating the controller closes its non-inherited Job handle. The
-        // kernel kills the contained tree; a leader PID lookup is not involved.
-        child.kill(kind);
-      } else process.kill(-child.pid, kind);
+      // Terminating the controller closes its non-inherited Job handle. The
+      // kernel kills the contained tree; a leader PID lookup is not involved.
+      child.kill(kind);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
     }
