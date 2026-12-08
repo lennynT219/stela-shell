@@ -81,7 +81,7 @@ async function effectiveConfig(
     send({id: 1, method: "initialize", params: {clientInfo: {name: "stela-shell-images", version: "1"}}});
   });
 }
-export const policyName = "ss_image_preview";
+const policyName = "ss_image_preview";
 export const limits = [
   "model_provider=\"openai\"",
   "forced_login_method=\"chatgpt\"",

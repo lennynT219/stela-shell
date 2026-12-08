@@ -24,7 +24,10 @@ def raster(svg):
     svg.set('viewBox', '6 6 244 244')
     data = subprocess.check_output(['rsvg-convert','-w','576','-h','576'],input=ET.tostring(svg))
     return Image.open(io.BytesIO(data)).convert('RGBA').resize((144,144), Image.Resampling.BOX)
-def decode(s): return Image.open(io.BytesIO(base64.b64decode(s, validate=True))).convert('RGBA')
+def decode(s):
+    with Image.open(io.BytesIO(base64.b64decode(s, validate=True))) as im:
+        assert (im.format, im.mode) == ('PNG', 'RGBA'), (im.format, im.mode)
+        return im.copy()
 def eyes(im):  # strip away the sky; all masks are anchored to the same physical face
     return {i for i,(r,g,b,a) in enumerate(im.crop((42,51,102,95)).getdata()) if b > 209 and g > 128 and b-r > 65 and a == 255}
 def glyph(im):
@@ -45,10 +48,11 @@ def angle(im, degrees):
     assert len(ref ^ actual) < .005 * len(ref), ('plate angle', degrees, len(ref ^ actual))
 
 closed = deepcopy(sleep); closed.remove(by_id(closed,'sueno')); sleeping = raster(closed)
-calm = raster(source); studies = {}; tools = {}; common = {}; broad = set()
+calm = raster(source); calm_checked = False; studies = {}; tools = {}; common = {}; broad = set()
 for line in sys.stdin:
     stage,k,t,full,bands = json.loads(line)
     im=decode(full); assert im.size==(144,144)
+    assert len(bands) == 4, (stage,k,t,len(bands))
     for i,s in enumerate(bands):
         bit=decode(s); assert bit.size==(144,36) and im.crop((0,i*36,144,(i+1)*36)).tobytes()==bit.tobytes(), (stage,k,t,i)
     if stage == 'sleep':
@@ -82,7 +86,11 @@ for line in sys.stdin:
         if ref is not im:
             box=ImageChops.difference(ref,im).getbbox(alpha_only=False)
             assert box is not None and box[0]>=50 and box[1]>=50 and box[2]<=94 and box[3]<=94, (k,t,box)
-    else: assert stage=='calm' and im.tobytes()==calm.tobytes()
+    else:
+        assert stage=='calm' and not calm_checked, stage
+        assert im.tobytes()==calm.tobytes(), 'embedded calm portrait differs from the still SVG'
+        calm_checked = True
+assert calm_checked, 'missing calm portrait'
 assert len(tools)==23 and len(common)==20
 assert studies['z800']<studies['z1200']<studies['z1800'],studies
 print('Verified study key poses, 20 plate angles, 23 fixed eye-blue glyphs, full PNGs and matching row crops')

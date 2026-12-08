@@ -8,7 +8,7 @@ import { FAMILIES, type Tool } from "../../blocks/families.ts";
 import { expandedTool } from "../../blocks/expanded.ts";
 import { ReadGroups } from "../../blocks/groups.ts";
 import { familyMessage, registerBlocks } from "../../blocks/index.ts";
-import { literal, paint, paintCard } from "../../blocks/paint.ts";
+import { literal, paintCard } from "../../blocks/paint.ts";
 import { action, codemodeOutcome, outcome } from "../../blocks/summary.ts";
 import { formatMessage } from "../messages.ts";
 
@@ -59,7 +59,7 @@ test("Codemode distinguishes a zero-call script from missing call data and prese
     const value = {details,content};
     const row = codemodeOutcome(outcome("codemode",base,value,partial,failed),value,partial,failed);
     const heading = (s: string) => s.trim().replace(/ +[▸▾]$/u,"");
-    const folded = heading(paint(draw,theme,row,80,0,"group").join("\n"));
+    const folded = heading(paintCard(draw,theme,[row],80,0,"group")[1]);
     const opened = expandedTool(draw,theme,{name:"codemode",row,args:{code:"text(1)"},result:value,partial,failed,durationMs:65,pad:0,grouped:()=>true}).render(80);
     const title = heading(opened[1]);
     assert.ok(title.startsWith("</> Codemode"));

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 // Resolve the checkout even when the extension is loaded through a profile link.
 export const WINDOWS_JOB_HELPER = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "../../native/windows-job/target/release/stela-job.exe");
-export const WINDOWS_HELPER_BUILD = "cargo build --locked --release --manifest-path native/windows-job/Cargo.toml";
+const WINDOWS_HELPER_BUILD = "cargo build --locked --release --manifest-path native/windows-job/Cargo.toml";
 
 export interface ProcessSpec {
   command: string;

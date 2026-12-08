@@ -4,7 +4,8 @@ import { isAbsolute } from "node:path";
 import { decode, OPERATIONS, requireJSONRuntime, stringify, type ObjectValue, type Operation, type Request, type Response } from "./protocol.ts";
 
 export const MAX_INPUT_BYTES = 4 * 1024 * 1024, MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
-export const MAX_STDERR_BYTES = 16 * 1024, DEADLINE_MS = 10_000;
+const MAX_STDERR_BYTES = 16 * 1024;
+export const DEADLINE_MS = 10_000;
 export type ErrorCode = "INVALID_CONFIGURATION" | "INVALID_INPUT" | "BUSY" | "CLOSED" | "CANCELLED" | "DEADLINE" | "UNAVAILABLE" | "PROCESS_FAILED" | "OUTPUT_TOO_LARGE" | "STDERR_TOO_LARGE" | "INVALID_PROTOCOL" | "CLEANUP_UNCONFIRMED" | "UNSUPPORTED_RUNTIME";
 export class MemoryClientError extends Error {
   readonly code: ErrorCode;

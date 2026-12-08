@@ -9,7 +9,7 @@ import { answer, boundedString, decode, encode, MAX_PEERS, MAX_SCAN_ENTRIES, MAX
   type Payload, type Presence, type Receive, type Receipt, type SessionTransport } from "./protocol.ts";
 
 export const WINDOWS_SESSIONS_HELPER = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "../../native/windows-sessions/target/release/stela-sessions.exe");
-export const WINDOWS_SESSIONS_BUILD = "cargo build --locked --release --manifest-path native/windows-sessions/Cargo.toml";
+const WINDOWS_SESSIONS_BUILD = "cargo build --locked --release --manifest-path native/windows-sessions/Cargo.toml";
 const MAX_BRIDGE = 140 * 1024, MAX_PENDING = 32, MAX_BUFFERED_WRITE = 2 * 1024 * 1024;
 const DISCOVERY_DEADLINE_MS = 12_000;
 function definitelyAbsent(pid: number): boolean {

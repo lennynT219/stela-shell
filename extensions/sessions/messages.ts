@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
 
-export const MAX_MESSAGE_BYTES = 8 * 1024;
-export const MAX_INBOX = 8;
+const MAX_MESSAGE_BYTES = 8 * 1024;
+const MAX_INBOX = 8;
 export const MAX_HISTORY = 64;
-export const MAX_AUTOMATIC_MESSAGES = 16;
+const MAX_AUTOMATIC_MESSAGES = 16;
 export const MAX_HOPS = 8;
-export const MESSAGE_TTL_MS = 10 * 60 * 1000;
+const MESSAGE_TTL_MS = 10 * 60 * 1000;
 export const DEFAULT_WORK_SECONDS = 1800, MIN_WORK_SECONDS = 600, MAX_WORK_SECONDS = 3600;
 export const SESSION_CODES = ["CONVERSATION_EXPIRED", "WORK_EXPIRED", "REPLY_TARGET_NOT_RETAINED", "MESSAGE_EXPIRED", "INVALID_LIFETIME", "HOP_LIMIT", "SEND_BUDGET", "RECEIVE_BUDGET", "STATE_FULL", "UNSUPPORTED_WORK_CONTEXT", "DELIVERY_UNCONFIRMED", "INVALID_WORK_CONTEXT", "CONTEXT_MISMATCH", "MESSAGE_CONFLICT"] as const;
 export type SessionCode = typeof SESSION_CODES[number];
@@ -19,7 +19,7 @@ export class SessionError extends Error {
 }
 export interface WorkContext { version: 1; id: string; startedAt: number; deadline: number }
 export interface WorkOptions { timeout_seconds?: number }
-export const ID_PATTERN = /^[a-f0-9]{32}$/;
+const ID_PATTERN = /^[a-f0-9]{32}$/;
 export const newId = () => randomBytes(16).toString("hex");
 
 // Task authority comes from this user-selected collaboration policy, not a peer's claims.
@@ -56,7 +56,7 @@ export function identifier(value: unknown): string {
   if (typeof value !== "string" || !ID_PATTERN.test(value)) throw new Error("Expected a full activation/message ID.");
   return value;
 }
-export function messageText(value: unknown): string {
+function messageText(value: unknown): string {
   if (typeof value !== "string" || !value.trim() || Buffer.byteLength(value) > MAX_MESSAGE_BYTES) throw new Error("Message text must be nonempty and at most 8 KiB UTF-8.");
   return value;
 }
@@ -92,7 +92,7 @@ export function workEnvelope(value: unknown, now = Date.now()): Envelope {
 export function validateMessage(value: unknown, now = Date.now()): Envelope {
   return object(value).work === undefined ? envelope(value, now) : workEnvelope(value, now);
 }
-export function sameContext(a: Lineage, b: Lineage): boolean {
+function sameContext(a: Lineage, b: Lineage): boolean {
   return a.thread === b.thread && (a.work === undefined ? b.work === undefined : b.work !== undefined &&
     a.work.version === b.work.version && a.work.id === b.work.id && a.work.startedAt === b.work.startedAt && a.work.deadline === b.work.deadline);
 }

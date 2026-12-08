@@ -13,7 +13,7 @@ const RESULT_TYPE = "stela-subagent-result";
 const WIDGET = "ss-tasks";
 const ADMISSION = "stela-subagent-admitted";
 /** Unique identifiable admissions on this branch, including older direct receipts or delivered results. */
-export function historicalAdmissions(entries: ReturnType<ExtensionContext["sessionManager"]["getBranch"]>): number {
+function historicalAdmissions(entries: ReturnType<ExtensionContext["sessionManager"]["getBranch"]>): number {
   const ids = new Set<string>();
   for (const e of entries) {
     const data = e.type === "custom" && e.customType === ADMISSION ? e.data :
@@ -51,7 +51,7 @@ function isBuiltinReader(tool: { name: string; sourceInfo?: { source?: string; p
 }
 
 /** Additional restriction, not a replacement for other extensions' permission hooks. */
-export function registerChildGuard(pi: ExtensionAPI, rawScope: string | undefined): void {
+function registerChildGuard(pi: ExtensionAPI, rawScope: string | undefined): void {
   let scope: Scope;
   try {
     scope = JSON.parse(rawScope ?? "");

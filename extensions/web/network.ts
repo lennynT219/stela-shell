@@ -10,14 +10,14 @@ import { createGunzip, createInflate, createBrotliDecompress } from "node:zlib";
 import type { IncomingMessage } from "node:http";
 
 export const MAX_BODY = 2 * 1024 * 1024;
-export const MAX_URL = 2048;
+const MAX_URL = 2048;
 export class WebError extends Error {
   code: string;
   constructor(code: string) { super(code); this.name = "WebError"; this.code = code; }
 }
 export const checkAbort = (signal: AbortSignal) => { if (signal.aborted) throw new WebError("CANCELLED"); };
 const credentialKey = /token|secret|password|passwd|authorization|credential|signature|api.?key|^auth$|^bearer$|^jwt$|^sid$|^key$|^sig$|^code$|^session|^x-amz-|^x-goog-/i;
-export function obviousCredential(value: string): boolean {
+function obviousCredential(value: string): boolean {
   return /(?:\bBearer\s+[\w.+\/-]{8,}|\b(?:sk-[\w-]{16,}|gh[pousr]_[\w]{16,})|(?:api[_-]?key|access[_-]?token|password|authorization)\s*[:=]\s*\S+)/i.test(value);
 }
 

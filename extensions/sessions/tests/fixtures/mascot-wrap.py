@@ -10,8 +10,15 @@ from kitty_portrait import PACKET, tiles, without_images
 from terminal_fixture import Terminal
 
 WIDTH = 54
-# 54 columns - 8 portrait cells - 1 right inset - 1 native cursor cell (paddingX=0).
-EDGE = WIDTH - 8 - 1 - 1
+PORTRAIT, RIGHT, PADDING = 8, 1, 2
+# The editor keeps at least two native cells on each side, even with editorPaddingX=0.
+EDGE = WIDTH - PORTRAIT - RIGHT - 2 * PADDING
+FOOTER = 'Ctx ──────── 0% · US$0.00  │  text'
+
+
+def cells(text):
+    # The fixture uses ASCII, CJK and combining accents.
+    return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ('W', 'F') else 1 for c in text)
 
 
 def check(mode):
@@ -28,27 +35,43 @@ def check(mode):
         try:
             t.size(WIDTH)
 
-            def see(draft, width, expected):
+            def see(draft, width, expected=None):
+                # The empty hint follows the cursor, while actual text starts at the native left inset.
+                visual = ['   Escribe un mensaje…'] if expected is None else [(' ' * PADDING + row).rstrip() for row in expected]
+                x = width - PORTRAIT - RIGHT
+                def column(lines, stamp):
+                    line = lines[stamp.y]
+                    return cells(line[:PACKET.search(line).start()])
+
                 def ready(lines, stored):
-                    text = [without_images(s).rstrip() for s in lines]
-                    if stored != draft or not tiles(lines):
+                    if stored != draft:
                         return False
-                    return all(row in text for row in expected) and any(s.startswith('Ctx ') for s in text)
-                screen = t.wait(ready, f'{mode} {width} columns / {expected!r}')
+                    text = [without_images(s).rstrip() for s in lines]
+                    stamps = tiles(lines)
+                    return (stamps and column(lines, stamps[0]) == x and FOOTER in text and
+                            any(text[i:i+len(visual)] == visual for i in range(len(text))))
+
+                screen = t.wait(ready, f'{mode} {width} columns / {visual!r}')
                 text = [without_images(s).rstrip() for s in screen]
-                at = text.index(expected[0]); assert text[at:at+len(expected)] == expected, text
+                at = next(i for i in range(len(text)) if text[i:i+len(visual)] == visual)
+                foot, = [i for i,s in enumerate(text) if s.startswith('Ctx ')]
                 stamps = tiles(screen)
-                assert [(s.cols, s.rows) for s in stamps] == ([(8, 1)] * 4 if mode == 'regular' else [(8, 4)])
-                for s in stamps:
-                    prefix = screen[s.y][:PACKET.search(screen[s.y]).start()]
-                    # This fixture uses ASCII, CJK and combining accents; count their *cells*, not code points.
-                    start = sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ('W', 'F') else 1 for c in prefix)
-                    assert start == width - 9, (start, prefix)
-                bottom = stamps[-1].y + stamps[-1].rows - 1
-                # One shaded row below the last visual text row; the exposed image shares the footer.
-                assert bottom == at + len(expected) + 1 and text[bottom].startswith('Ctx ')
-                assert sum(s.startswith('Ctx ') for s in text) == 1
-                return at, bottom
+                # Whole portrait in fullscreen; exactly four consecutive bands in regular mode.
+                placement = [(x, foot-3, PORTRAIT, 4)] if mode == 'fullscreen' else [(x,y,PORTRAIT,1) for y in range(foot-3,foot+1)]
+                assert [(column(screen,s),s.y,s.cols,s.rows) for s in stamps] == placement
+                assert all(cells(row) <= x for row in text[at:at+len(visual)])
+                assert foot == at + len(visual) + 1 and not text[foot-1].strip(), (foot,at,visual)
+                return at, foot
+
+            see('', WIDTH)
+            draft, visual = '', []
+            for logical, rows in [('First.', ['First.']), ('Second.', ['Second.']),
+                                  ('X' * (EDGE+7), ['X' * EDGE, 'X' * 7]),
+                                  ('After dense.', ['After dense.']), ('Free again.', ['Free again.'])]:
+                addition = ('\n' if draft else '') + logical
+                t.paste(addition); draft += addition; visual.extend(rows)
+                see(draft, WIDTH, visual)
+            t.key(b'\x03'); see('', WIDTH)
 
             first = 'a' * EDGE
             t.paste(first); see(first, WIDTH, [first]); t.key(b'Z'); dense = first + 'Z'
@@ -60,11 +83,12 @@ def check(mode):
                 # Stela's exposed part is still a button when her two text neighbours have wrapped.
                 for end in ('M', 'm'):
                     t.key(f'\x1b[<0;{WIDTH-4};{bottom+1}{end}'.encode())
-                t.wait(lambda ls, d: d == dense and any('Panel · [Cerrar]' in s for s in ls), 'panel from wrapped draft')
+                t.wait(lambda ls, d: d == dense and any('Stela' in s and '×' in s for s in ls) and
+                       any('Brain ✦' in s for s in ls), 'panel from wrapped draft')
                 t.key(b'\x1b'); row, _ = see(dense, WIDTH, [dense[:EDGE], dense[EDGE:]])
                 # Click the second visual row at column 0, not the next logical line.
                 for end in ('M', 'm'):
-                    t.key(f'\x1b[<0;1;{row + 2}{end}'.encode())
+                    t.key(f'\x1b[<0;{PADDING + 1};{row + 2}{end}'.encode())
                 t.key(b'?'); dense = dense[:EDGE] + '?' + dense[EDGE:]
                 see(dense, WIDTH, [dense[:EDGE], dense[EDGE:]])
             t.size(86); see(dense, 86, [dense]); t.size(WIDTH); see(dense, WIDTH, [dense[:EDGE], dense[EDGE:]])

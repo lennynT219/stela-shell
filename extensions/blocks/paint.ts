@@ -34,7 +34,6 @@ export function cardFrame(draw: Drawing, theme: Theme, surface: CardSurface, wid
   const margin = pad > 0 ? Math.min(4, pad + (width >= 64 ? 2 : width >= 32 ? 1 : 0), Math.floor(width/8)) : 0;
   const room = Math.max(1,width - 2*margin), inset = Math.min(3,Math.max(0,room-12));
   const size = draw.visibleWidth;
-  const solid = (row: string) => theme.style(row,{bg});
   const soft = (s: string) => s ? theme.style(s,{fg:detail}) : "";
   const action = (family: Family, label: string, tool?: Tool) => {
     const fg = surfaceTitle(p,surface,family);
@@ -74,7 +73,7 @@ export function cardFrame(draw: Drawing, theme: Theme, surface: CardSurface, wid
     const blank = " ".repeat(width);
     return paintLeftRule(draw,theme,bg,[blank,...rows,blank],margin);
   }
-  return {p, room, inset, size, soft, action, notice, lines, subject, finish, solid};
+  return {p, room, inset, size, soft, action, notice, lines, subject, finish};
 }
 type Frame = ReturnType<typeof cardFrame>;
 
@@ -119,14 +118,6 @@ function rootLines(f: Frame, rows: readonly Line[], expanded?: boolean): string[
   return f.lines(title,0,expanded).concat(body);
 }
 
-/** One action or group member, without a card-level edge. */
-export function paint(draw: Drawing, theme: Theme, row: Line, width: number, pad = 0, layout: CardLayout = "individual", expanded = false,
-  surface: CardSurface = cardSurface(row.family,layout === "group")): string[] {
-  if (width < 1) return [];
-  const f=cardFrame(draw,theme,surface,width,pad);
-  const rows = layout === "group" && row.family !== "code" ? childLines(f,row) : rootLines(f,[row],expanded);
-  return rows.map(f.solid);
-}
 export function paintCard(draw: Drawing, theme: Theme, rows: readonly Line[], width: number, pad: number,
   layout: CardLayout = "individual", expanded = false, disclosure = true): string[] {
   if (width < 1 || !rows.length) return [];

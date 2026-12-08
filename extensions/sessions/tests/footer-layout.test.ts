@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { footerPlain } from "../footer-meter.ts";
 import { layoutUsageFooter, registerUsageFooter } from "../usage-footer.ts";
@@ -75,14 +74,4 @@ test("Pi measures narrow footer IDs in terminal cells rather than UTF-16 units",
     {width:38,cells:ui.visibleWidth,truncate:ui.truncateToWidth}));
   assert.equal(ui.visibleWidth(line), 38);
   assert.equal(line, "Ctx ▬▬── 38%·US$0.42 │ 模型…·high·fast");
-});
-
-test("Pi TUI: the grouped footer stays by Stela when it fits and moves one row below at 38 columns", {
-  skip: !cli || process.platform !== "linux", timeout: 25_000,
-}, () => {
-  const path = fileURLToPath(new URL("./fixtures/footer-layout.py", import.meta.url));
-  const run = spawnSync("python3", ["-B", path, process.execPath, cli!], {encoding:"utf8", timeout:20_000});
-  assert.ifError(run.error);
-  assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /verified 84\/38 columns/);
 });

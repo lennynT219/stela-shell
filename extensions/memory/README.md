@@ -5,18 +5,7 @@ Local implementation: a primary-only Pi extension, ordinary `ss_memory_read` /
 client. **Save and observe the actual result BEFORE the final user response**. No Pi fork, post-settlement tool replay, hidden summarizer or
 separate finalization model turn.
 
-Brain is StelaShell's only primary durable project memory. The user separately
-ordered importing the complete `docs/WORK_STATE.md` content into the selected
-Brain Memory, then retiring the repository file. Normal creation returned saved
-with confirmed read-back; an explicit read found the same identity/revision with
-writes unpaused. The complete literal historical snapshot remains in Brain,
-not a required repository-file read, fallback backend or synchronized mirror.
-The extension does not automatically migrate/delete/archive/synchronize records,
-install Brain, configure a vault/profile or reload an existing SS instance. Use an
-operator-controlled reload or fresh session to load changed instructions. If
-Brain/tools are unavailable or denied, report memory unavailable/persistence
-pending and continue only independent authorized work, without a substitute store.
-Source policy is not universal model-compliance or permission enforcement.
+Brain is StelaShell's only primary durable project memory. The retired `docs/WORK_STATE.md` survives only as historical material in Brain. This extension never automatically imports, deletes or synchronizes legacy records, installs Brain, configures a vault/profile or reloads Pi. If Brain or its tools are unavailable or denied, report memory unavailable or persistence pending and continue only independent authorized work. There is no fallback store.
 
 The package declares the entry point; loading it authorizes ordinary Memory use. No Memory lookup or Brain
 subprocess runs before owned interactive/RPC input or live authenticated PRIMARY
@@ -24,30 +13,11 @@ SS work committed by the receiver to the active branch. Arbitrary custom message
 and replayed history cannot initialize it. Helpers are excluded before
 tools/hooks/resources. Source installation alone does not create profile links.
 
-The user-authorized Windows route is now configured as
-`C:\Users\lmasapanta\.stela-shell\extensions\ss-memory` → this checkout's
-`extensions/memory`. Its canonical target and unique loading route are verified;
-settings/MCP and the four other junctions are unchanged. No agent reload or Brain
-Memory operation was performed. Use operator-controlled `/reload` or a fresh
-session to load it; this filesystem setup is not Windows Memory read/save proof
-and did not import legacy continuity contents. Other machines need their own route.
+Use one loading route for `extensions/memory/` in the actual Pi profile. A development link does not load an already running session; the operator uses `/reload` or a fresh session.
 
 ## Area naming and existing data
 
-The canonical Brain area is now `05-memorias/<UUID>/`, with the same short
-`Memoria.md` / `Historial.md` filenames and qualified `05-memorias/...` links.
-Brain's naming-only checkpoint passed101 tests (98 previous+3 area/legacy cases).
-SS's path-dependent integration assertions were updated, but have NOT been rerun
-against that binary. The human subsequently rejected labs/tests; no further
-functional run or fresh-data setup is being performed.
-
-The preceding real-provider trial used the former `Memorias/` layout and its old
-binary. Its accepted snapshots/binding remain untouched; no migration was added.
-Do not select the new binary against that old binding and treat `not_found` as
-proof of actual absence, call `replace_missing`, move only the folder or rewrite
-accepted history. A fresh manual test must use a NEW working context/boundary and
-NEW vault, without copying the old `.brain.toml`. The compiled new binary is still
-a temporary artifact, not a permanent installation or profile activation.
+Brain stores `Memoria.md` and `Historial.md` under `05-memorias/<UUID>/`. The former `Memorias/` layout is not migrated automatically. Do not treat `not_found` with a newer binary on that old binding as proof of absence, use `replace_missing`, move the folder in isolation or rewrite accepted history. A new compatibility trial uses a fresh working context and vault, without copying the old `.brain.toml`.
 
 ## Configuration and authority
 
@@ -170,20 +140,7 @@ Fixed local codes replace ambiguous readiness/access failures:
 | `ENVIRONMENT_CHANGED` / `SCOPE_CHANGED` | Executable/environment or injected host scope changed |
 | `CONFIGURATION_CHANGED` / `SCOPE_CHECK_FAILED` | Config metadata drift or failed scope verification |
 
-Messages/footer labels come from a local allowlist, not raw backend diagnostics,
-configuration values or private paths. `CANCELLED` remains distinct. An activation
-waiting for authorized activity is shown as pending, not as a successful load.
-These codes describe the current guard, not a reconstructed unique cause for the
-historical `AUTHORITY_CHANGED` incident. The operator reports its earlier stale
-session `EXECUTABLE_NOT_FOUND` resolved; no PATH/config repair was added.
-
-Implementation/design source reviews completed within their explicit references;
-regressions for live/spoofed/expired/cross-owner activity, commitment ordering,
-module-cache sharing, revocation, human compatibility, disabled access and manual
-approval are prepared, **not executed**. No build/reload/functional/native proof
-or legacy-content import is claimed by that source-review operation. The
-WORK_STATE snapshot subsequently imported into Brain retains historical review
-limits; Brain alone owns current project continuity.
+Local diagnostic labels do not expose raw backend diagnostics, configuration values or private paths. `CANCELLED` remains distinct. An activation waiting for authorized activity is pending, not a successful load.
 
 ### Tools
 
@@ -267,42 +224,6 @@ reasons are never echoed. No automatic retry or post-rejection read-back is adde
 Older binaries without the reason and other rejections remain generic; the
 footer now identifies `invalid` as `contenido inválido`, not `pendiente`.
 
-The operator reports completing the Brain rebuild and manual SS reload after
-this source update. No assistant build/reload was performed, and that report is
-not independent binary-provenance, runtime or successful-publication evidence.
-Regression source covers typed-reason transport, create/update presentation,
-unknown/legacy errors, byte preservation and no retry; it has NOT been executed
-under the current no-assistant-tests restriction. The invalid candidate was not
-automatically retried and its lock sidecar is untouched. A later separately
-user-requested corrected save returned saved, revision 1 and read_back confirmed;
-see the WORK_STATE snapshot imported into Brain for the historical identity/receipt.
-That normal-use result does not
-establish the broader Windows regression or exceptional/security matrix.
-
-A subsequent human-directed cross-session normal-use check recovered the same
-Memory at revision 1 and answered five content/restriction questions from complete
-matching host Memory context, not project-file reads. That host context preceded
-the explicit metadata read; no new post-tool insertion attestation is claimed.
-The designated sole writer reports one normal saved receipt at revision 2 with
-read_back confirmed. The coordinator independently directly read found at the
-same ID/revision 2, writes not paused, matching the expected 1 + 1 = 2. Matching
-complete revision-2 host context includes the useful publication/readiness update
-and preserves the five-section/history/constraint material. An initial messaging
-DELIVERY_UNCONFIRMED delayed the writer's receipt report; its human-requested
-resend was not a repeated Memory save or Memory save_unconfirmed. Core normal-use
-recovery/update/cross-session reading therefore have scoped evidence. Exclusive
-agentic initialization without prior human/RPC input, pristine chat, and broader
-regressions/native/SDK/security remain
-unestablished. The user subsequently selected the two-phase change: Brain-only
-runtime/agent policy first, then a separately ordered legacy-content import. That import is
-now complete: a fresh unbound context received the full WORK_STATE snapshot plus
-a current five-section synthesis, with a saved/read-back-confirmed receipt and an
-explicit same-ID/revision found read. The user then separately authorized removal
-of the repository file. The original source's 90,519 bytes were preserved in the
-literal snapshot and its SHA-256 matched before/after import. This normal-use
-migration is not execution of new regressions or a broader runtime certification;
-existing source/normal-use evidence remains scoped as above.
-
 ## Transport bounds and result semantics
 
 `client.ts` launches one absolute trusted executable directly, explicit argv and
@@ -341,27 +262,6 @@ Cancellation hard-stops the directly owned trusted Brain and observes close. If
 cleanup cannot be confirmed, the client keeps its sole slot reserved until actual
 close. No descendant-tree, owner-death, malicious-executable or OS sandbox claim.
 
-## Flag-free integration verification status
-
-The new entry point has no Memory flags: BRAIN_BIN/PATH select the executable,
-Brain owns the configured vault, cwd is the internal boundary and extension
-loading grants ordinary use. Regression sources were adapted for that contract;
-new config-metadata and publication-drift cases are prepared, NOT executed.
-No lab, Brain/Pi/provider run, build, installation or profile change was performed.
-
-Read-only task359a9021 established backend configuration/environment rules and
-the existing client's opt-in support. Its answer was PARTIAL: the authorized
-command/config/client references did not establish store-level vault identity
-payloads. No such identity/atomic-pinning guarantee is claimed. Narrow source reviewc15aca89 completed on four frozen production refs and found
-one defect: config drift detected during read-back was not fencing later writes.
-The parent corrected state.ts to apply the same scope/fence handling before and
-after read-back, preserving acknowledged publication; regression source covers
-new-owner/explicit-read reconciliation. This final correction has parent source
-inspection only, not execution or another independent assessment. Prior executable review02b11c79 concerned the
-superseded CLI-override implementation, not this new source. Older client/runtime
-review failures remain incomplete, not retried or substituted. Earlier functional
-results below predate these changes.
-
 ## Verification boundary
 
 Tests run with temporary synthetic HOME/vault/work/profile and a deterministic
@@ -372,30 +272,4 @@ SS_TEST_BRAIN_EXE=/absolute/path/to/brain \
 SS_TEST_PI_CLI=/absolute/path/to/pi/dist/bundle/cli.js npm test
 ```
 
-Absent optional binaries skip corresponding integration cases; explicitly selected
-missing/incompatible binaries fail, without fallback. Current outcomes belong to
-the selected Brain Memory; historical results and receipts are preserved in the
-WORK_STATE snapshot imported there. The new runtime review
-9f7256c6 exceeded180s without an answer and remains INCOMPLETE, like the separate
-prior client review; neither is approval or a pending/retried assignment. Later
-parent regressions preserve new-input lookup state when old cancellation/receipts
-finish, keep uncertainty activation-wide, revoke cached context when reader/scope
-changes, and make concurrent navigation wait for the outstanding client close.
-Those guards have no completed independent assessment.
-
-A separately authorized actual-provider run used the real Brain repository,
-normal SS profile/default openai/gpt-6.1-sol, three fresh processes/four inputs and
-public RPC—not a synthetic provider. Create, empty-chat recall without re-reading
-project docs and same-identity update passed; a subsequent normal save corrected
-human-versus-controller evidence attribution. Saved/read-back receipts preceded
-final replies; revisions1→2→3 retained the identity/history. No integration code
-fix was required; model narration was checked against actual receipts/files.
-Profile settings/links and Brain application sources/global configuration stayed
-unchanged; actual test Memory/binding/locks and native session histories remain.
-
-This bounded real-provider/RPC evidence is not interactive-TUI, native
-Windows/macOS/Bun, performance/security or universal model-compliance certification.
-Legacy-content import and repository-file retirement are complete within their
-explicitly authorized scope. Optional installer, stable executable placement and
-machine-specific activation remain separate authorized outcomes. Brain-only
-policy does not provide a file backend while waiting for any of them.
+Absent optional binaries skip their integration cases; explicitly selected missing or incompatible binaries fail without fallback. Synthetic checks do not certify a live provider, interactive terminal, native platform, model behavior or security. They do not complete an unfinished independent review. See the selected Brain Memory for observed results and the **Contrato de continuidad con Brain** note for the contract.
