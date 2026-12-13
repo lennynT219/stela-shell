@@ -23,7 +23,7 @@ export default function fixture(_pi: ExtensionAPI) {
       const headers = new Headers(options?.headers);
       if (options?.method === "GET" && options.redirect === "error" && headers.get("chatgpt-account-id") === "fixture" &&
           headers.get("authorization") === process.env.SS_FIXTURE_CODEX_AUTH) {
-        if (String(url) === "https://chatgpt.com/backend-api/codex/models?client_version=0.171.0") {
+        if (String(url) === "https://chatgpt.com/backend-api/codex/models?client_version=0.177.3") {
           appendFileSync(trace, '{"catalog":true}\n');
           return Response.json({models:[{slug:"gpt-5.6-luna",visibility:"list",service_tiers:[{id:"priority",name:"Fast"}]}]});
         }

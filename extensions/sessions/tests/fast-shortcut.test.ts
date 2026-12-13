@@ -35,7 +35,7 @@ function fixture(provider: "openai" | "openai-codex", readCodex?: typeof readPiC
   const payload = { model: slug, input: [], store: false, stream: true, ...(codex ? { include: ["reasoning.encrypted_content"] } : {}) };
   return { ctx, grant, notices, selections: () => selections, payload, status: () => speed(context), toggle: () => speed.toggleFast(context),
     menu: (label: string) => { pick = label; return command("", context); }, emit: (name: string, event = {}) => events[name](event, context),
-    request: () => events.before_provider_request({ payload }, context), catalogUrl: baseUrl + (codex ? "/codex/models?client_version=0.171.0" : "/models"),
+    request: () => events.before_provider_request({ payload }, context), catalogUrl: baseUrl + (codex ? "/codex/models?client_version=0.177.3" : "/models"),
   };
 }
 

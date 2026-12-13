@@ -4,8 +4,8 @@ import { record, type Catalog } from "./speed-tiers.ts";
 
 const provider = "openai-codex";
 const base = "https://chatgpt.com/backend-api";
-// Catalog protocol version, matching the Codex build pinned in this project; no CLI is started.
-const endpoints = { models: `${base}/codex/models?client_version=0.171.0`, usage: `${base}/wham/usage` };
+// Codex filters the catalog by client_version. This lookup is independent of the bundled CLI.
+const endpoints = { models: `${base}/codex/models?client_version=0.177.3`, usage: `${base}/wham/usage` };
 const nativeBase = (url: string | undefined) => url?.replace(/\/+$/, "") === base;
 
 export function codexRoute(ctx: ExtensionContext) {

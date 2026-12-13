@@ -25,7 +25,7 @@ function codexHost() {
 test("Codex uses the Pi OAuth grant for exact visible model tiers, never a built-in catalog or legacy flags", async t=>{
   const {ctx,read}=codexHost(); let models:object[]=[]; let requests=0;
   t.mock.method(globalThis,"fetch",async(url:string,opts:RequestInit)=>{
-    assert.equal(url,"https://chatgpt.com/backend-api/codex/models?client_version=0.171.0");
+    assert.equal(url,"https://chatgpt.com/backend-api/codex/models?client_version=0.177.3");
     assert.equal(opts.method,"GET");assert.equal(opts.redirect,"error");assert.equal(opts.body,undefined);
     const headers = new Headers(opts.headers);
     assert.equal(headers.get("authorization"),`Bearer ${token}`);
