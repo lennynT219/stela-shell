@@ -412,7 +412,7 @@ impl Drop for Store {
     fn drop(&mut self) {
         if let Some(file) = self.own.take() {
             // Delete only the opened original record, never another activation or a path replacement.
-            let mut disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+            let mut disposition = FILE_DISPOSITION_INFO { DeleteFile: 1 };
             unsafe {
                 SetFileInformationByHandle(
                     file.0,

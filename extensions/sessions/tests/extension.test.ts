@@ -374,5 +374,5 @@ test("package retains existing extension coverage and declares the Images entry 
   assert.match(manifest.scripts.test, /extensions\/web\/tests\/\*\.test\.ts/);
   assert.match(manifest.scripts.test, /extensions\/memory\/tests\/\*\.test\.ts/);
   assert.match(manifest.scripts.test, /extensions\/images\/tests\/\*\.test\.ts/);
-  assert.deepEqual(manifest.dependencies, { "@mozilla/readability": "0.6.0", "@openai/codex-sdk": "0.171.0", linkedom: "0.16.11", turndown: "7.2.5" });
+  assert.deepEqual(manifest.dependencies, { "@mozilla/readability": "0.6.0", "@openai/codex-sdk": "0.177.3", linkedom: "0.18.15", turndown: "7.2.5" });
 });

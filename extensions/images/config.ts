@@ -105,7 +105,7 @@ export const limits = [
   "features.browser_use_external=false",
   "features.code_mode=false",
   "features.memories=false",
-  // Codex 0.171.0 can re-enable memories from this older spelling in the user's profile.
+  // Override the legacy spelling too: the profile may enable memories through either name.
   "features.memory_tool=false",
   "features.goals=false",
   "features.sleep_tool=false",

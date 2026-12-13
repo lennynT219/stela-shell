@@ -215,7 +215,7 @@ This is **not an OS sandbox or protection from hostile same-account code**, root
 
 ### Windows
 
-For messaging, Windows 10+ uses `native/windows-sessions/`, one private bridge process per principal activation, not a daemon or the subagent Job controller. The binary uses the existing pinned windows-sys 0.61.2 family. It never runs a model, decides task permissions or acknowledges a message before TypeScript admission. The one-shot rule-store mode described above is independent of that bridge.
+For messaging, Windows 10+ uses `native/windows-sessions/`, one private bridge process per principal activation, not a daemon or the subagent Job controller. Both Windows components use `windows-sys` 0.101.0, locked separately in their respective Cargo projects. It never runs a model, decides task permissions or acknowledges a message before TypeScript admission. The one-shot rule-store mode described above is independent of that bridge.
 
 - A fixed local drive and a filesystem supporting persistent ACLs/file identity are required. The profile is opened component by component using handle-relative `NtCreateFile`; reparse points and unsafe ancestor grants are rejected. Handles anchor the namespace without following a separately checked string path. UNC/network/removable profiles are not supported.
 - New state/record objects get a protected, explicit user/SYSTEM DACL before contents are published. Existing unsafe ACLs are rejected, not repaired. Reads/publishing recheck the state DACL; records also require the expected owner, bounded size, no reparse point and a single hard link. Cooperative record locks prevent readers from accepting a partially updated record.

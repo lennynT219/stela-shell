@@ -42,32 +42,38 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Root dependency license inventory
+## Web dependency license inventory
 
-The user-approved direct dependencies are exactly `linkedom@0.16.11`, `@mozilla/readability@0.6.0` and `turndown@7.2.5`. Installation used the root lockfile with lifecycle scripts disabled. The resolved tree has 17 unique installed packages (three direct plus 14 transitive); no independent web package or duplicate Pi host libraries were installed. Lock/version/license metadata, bundled notice-file presence and `npm ls --all` consistency were checked; this is not a complete security or legal audit, latest-version assertion or publication authorization.
+The root manifest pins `linkedom@0.18.15`, `@mozilla/readability@0.6.0` and `turndown@7.2.5` for Web. Installation used the root lockfile with lifecycle scripts disabled. The table lists all 23 resolved Web package versions (three direct and 20 transitive). `htmlparser2` needs different major versions of several DOM packages than `css-select`; keep the nested notices as well as the top-level ones. Lock/version/license metadata, bundled notice-file presence and `npm ls --all` consistency were checked; this is not a complete security or legal audit, latest-version assertion or publication authorization.
 
 | Component | Resolved version | License | Bundled notice file |
 | --- | --- | --- | --- |
-| `@mixmark-io/domino` | `2.2.0` | BSD-2-Clause | `node_modules/@mixmark-io/domino/LICENSE` |
+| `@mixmark-io/domino` | `2.3.0` | BSD-2-Clause AND MIT | `node_modules/@mixmark-io/domino/LICENSE` |
 | `@mozilla/readability` | `0.6.0` | Apache-2.0 | `node_modules/@mozilla/readability/LICENSE.md` |
-| `boolbase` | `1.0.0` | ISC | `node_modules/boolbase/package.json` (metadata only; no standalone license file) |
-| `css-select` | `5.2.2` | BSD-2-Clause | `node_modules/css-select/LICENSE` |
-| `css-what` | `6.2.2` | BSD-2-Clause | `node_modules/css-what/LICENSE` |
-| `cssom` | `0.5.0` | MIT | `node_modules/cssom/LICENSE.txt` |
-| `dom-serializer` | `2.0.0` | MIT | `node_modules/dom-serializer/LICENSE` |
-| `domelementtype` | `2.3.0` | BSD-2-Clause | `node_modules/domelementtype/LICENSE` |
-| `domhandler` | `5.0.3` | BSD-2-Clause | `node_modules/domhandler/LICENSE` |
-| `domutils` | `3.2.2` | BSD-2-Clause | `node_modules/domutils/LICENSE` |
-| `entities` | `4.5.0` | BSD-2-Clause | `node_modules/entities/LICENSE` |
+| `boolbase` | `2.0.0` | ISC | `node_modules/boolbase/LICENSE` |
+| `css-select` | `7.0.0` | BSD-2-Clause | `node_modules/css-select/LICENSE` |
+| `css-what` | `8.1.0` | BSD-2-Clause | `node_modules/css-what/LICENSE` |
+| `cssomnom` | `0.1.12` | Apache-2.0 | `node_modules/cssomnom/LICENSE` |
+| `dom-serializer` | `3.2.0` | MIT | `node_modules/dom-serializer/LICENSE` |
+| `dom-serializer` | `2.0.0` | MIT | `node_modules/htmlparser2/node_modules/dom-serializer/LICENSE` |
+| `domelementtype` | `3.0.0` | BSD-2-Clause | `node_modules/domelementtype/LICENSE` |
+| `domelementtype` | `2.3.0` | BSD-2-Clause | `node_modules/htmlparser2/node_modules/domelementtype/LICENSE` |
+| `domhandler` | `6.0.1` | BSD-2-Clause | `node_modules/domhandler/LICENSE` |
+| `domhandler` | `5.0.3` | BSD-2-Clause | `node_modules/htmlparser2/node_modules/domhandler/LICENSE` |
+| `domutils` | `4.1.2` | BSD-2-Clause | `node_modules/domutils/LICENSE` |
+| `domutils` | `3.2.2` | BSD-2-Clause | `node_modules/htmlparser2/node_modules/domutils/LICENSE` |
+| `entities` | `9.0.0` | BSD-2-Clause | `node_modules/entities/LICENSE` |
+| `entities` | `7.0.1` | BSD-2-Clause | `node_modules/htmlparser2/node_modules/entities/LICENSE` |
+| `entities` | `4.5.0` | BSD-2-Clause | `node_modules/htmlparser2/node_modules/dom-serializer/node_modules/entities/LICENSE` |
 | `html-escaper` | `3.0.3` | MIT | `node_modules/html-escaper/LICENSE.txt` |
-| `htmlparser2` | `9.1.0` | MIT | `node_modules/htmlparser2/LICENSE` |
-| `linkedom` | `0.16.11` | ISC | `node_modules/linkedom/LICENSE` |
-| `nth-check` | `2.1.1` | BSD-2-Clause | `node_modules/nth-check/LICENSE` |
+| `htmlparser2` | `10.1.0` | MIT | `node_modules/htmlparser2/LICENSE` |
+| `linkedom` | `0.18.15` | ISC | `node_modules/linkedom/LICENSE` |
+| `nth-check` | `3.0.1` | BSD-2-Clause | `node_modules/nth-check/LICENSE` |
 | `turndown` | `7.2.5` | MIT | `node_modules/turndown/LICENSE` |
 | `uhyphen` | `0.2.0` | ISC | `node_modules/uhyphen/LICENSE` |
 
 Direct-library copyright notices include Andrea Giammarchi / @WebReflection (LinkeDOM, ISC), Arc90 Inc (Readability's Apache-2.0 notice), and Dom Christie (Turndown, MIT). Their bundled licenses remain installed unmodified; Readability's notice references the Apache-2.0 terms at https://www.apache.org/licenses/LICENSE-2.0.
 
-`boolbase@1.0.0` declares ISC and Felix Boehm in its original package metadata but ships no standalone license file. That original metadata is retained, not replaced with invented copyright/license text. Confirm its applicable notice/terms before any future redistribution or bundling; this is a known limitation of the inventory, not a completed legal review.
+`boolbase@2.0.0` includes its ISC notice. The `@mixmark-io/domino` license file contains both the BSD-2-Clause and MIT notices; preserve both.
 
 Preserve all applicable dependency notices/terms when distributing substantial reused code or a bundled tree. Ordinary `node_modules` are ignored by Git and restored from the root lock. This inventory identifies attached notice/metadata files, not a separate package publication.

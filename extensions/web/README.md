@@ -46,11 +46,11 @@ Installed at the root with exact direct versions and lifecycle scripts disabled:
 
 | Dependency | Version | License |
 | --- | --- | --- |
-| `linkedom` | `0.16.11` | ISC |
+| `linkedom` | `0.18.15` | ISC |
 | `@mozilla/readability` | `0.6.0` | Apache-2.0 |
 | `turndown` | `7.2.5` | MIT |
 
-`boolbase@1.0.0` retains ISC and author metadata but ships no standalone license file. Confirm the applicable notice before redistributing it. See [third-party notices](THIRD_PARTY_NOTICES.md) for adapted symbols, changes and the resolved license inventory. This is not a security or legal audit.
+The locked HTML stack requires Node 20.19 or newer; follow the host and repository requirements when running Pi and tests. See [third-party notices](THIRD_PARTY_NOTICES.md) for adapted symbols, changes and the resolved license inventory, including the ISC license shipped with `boolbase@2.0.0`. This is not a security or legal audit.
 
 ## Checks and activation boundary
 

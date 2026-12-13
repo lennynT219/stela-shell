@@ -224,7 +224,7 @@ fn read_record(file: HANDLE) -> Result<Vec<u8>> {
 }
 
 fn delete(file: HANDLE) -> Result<()> {
-    let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+    let disposition = FILE_DISPOSITION_INFO { DeleteFile: 1 };
     unsafe {
         check(SetFileInformationByHandle(
             file,
