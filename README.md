@@ -29,7 +29,8 @@ Consult the host-selected Brain Memory for current work and [Brain Knowledge](ex
 | `extensions/memory/` | Primary-only `ss_memory_read` / `ss_memory_save` and a scoped Brain client. See [configuration and limits](extensions/memory/README.md). |
 | `extensions/knowledge/` | On-demand Brain project notes and the `/ss-project` and `/ss-knowledge` menus with a compatible Brain build. The principal's write permission is separate from Pi tool activation; additional sources are read-only. See [activation and limits](extensions/knowledge/README.md). |
 | `extensions/images/` | Use natural requests to generate from text, create with 1–3 PNG references, edit a photo, or correct a preview in the same chat. Sending an image with an image operation authorizes the transfer to OpenAI via Codex, without a second prompt. Save only the approved preview to `media/images/`, including after resuming the same session. See [usage, login and limits](extensions/images/README.md). |
-| `package.json` / `package-lock.json` | Seven extension entry points, test/helper-build commands, exact root HTML dependencies and the pinned Codex SDK runtime. |
+| `extensions/sharepoint/` | `/ss-sharepoint` signs in with Microsoft for the site configured in the active profile. Ask StelaShell to find and read files from that site after connecting. Loaded by Sessions; see [setup, permissions and privacy](extensions/sharepoint/README.md). |
+| `package.json` / `package-lock.json` | Seven packaged extension entry points, test/helper-build commands, exact root HTML dependencies and the pinned Codex SDK runtime. |
 
 FARO and the chat convention guide the agent; they do not enforce permissions, rewrite output or change `ss-helper` reports. Load updated instructions with an operator-controlled `/reload` or a fresh session.
 

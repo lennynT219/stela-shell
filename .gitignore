@@ -5,3 +5,6 @@
 
 # Operator-selected, machine-local Brain project scope.
 /.brain-notes.toml
+
+# Keep legacy per-workspace SharePoint configs out of Git; the extension no longer reads them.
+/.stela-shell/sharepoint.json
