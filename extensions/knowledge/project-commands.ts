@@ -2,12 +2,12 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@e
 import { observeBrain } from "../panel-observations.ts";
 import { canReadProjectStatus, reserveProjectAssociation } from "../project-association.ts";
 import { stringify, uuid, type ObjectValue, type Value } from "../memory/protocol.ts";
-import { resolveScope } from "./client.ts";
+import type { SourceScope } from "./client.ts";
 import { choice, record, type projectClient } from "./project-client.ts";
 import { draftProject } from "./project-draft.ts";
 import { projectMenu, sourcesMenu, type ProjectChoice, type ProjectStatus, type Publication } from "./project-menu.ts";
 import { showProjectSheet } from "./project-sheet.ts";
-import { sourcesPreference } from "./sources.ts";
+import type { SourcePreference } from "./sources.ts";
 import { basename } from "node:path";
 
 const LIMIT = 4 * 1024 * 1024;
@@ -34,15 +34,29 @@ export function visibleProjects(result: ObjectValue): ProjectChoice[] {
 }
 
 type ProjectClient = ReturnType<typeof projectClient>;
+
+/** undefined is an unchecked/failed binding; only Brain can confirm null. */
+export async function sourcePrincipal(scope: SourceScope, brain: ProjectClient, signal: AbortSignal,
+  current: () => boolean, canConsult = current): Promise<string | null | undefined> {
+  if (!current()) return;
+  const listed = await scope.call("list", {}, signal);
+  if (!current()) return;
+  if (listed.status === "listed" && uuid(listed.project_id)) return listed.project_id;
+  if (listed.status !== "unbound" || !canConsult()) return;
+  const checked = await brain.call("principal_title", {}, signal);
+  if (current() && canConsult() && checked.status === "unbound") return null;
+}
+
 export interface MenuHooks {
   acquire(ctx: ExtensionCommandContext): { signal: AbortSignal; valid(): boolean; release(): void } | undefined;
   projects(cwd: string): ProjectClient;
+  sourcesScope(ctx: ExtensionContext): SourceScope;
+  preference(ctx: ExtensionContext, principal: string | null, vaultScope: string | undefined): Promise<SourcePreference>;
   changed(uncertain: boolean): void;
   writesPaused(): boolean;
-  profile(): Promise<string>;
 }
 
-export function registerProjectCommands(pi: ExtensionAPI, env: NodeJS.ProcessEnv, hooks: MenuHooks) {
+export function registerProjectCommands(pi: ExtensionAPI, hooks: MenuHooks) {
   const owned = (name: string, description: string, run: (ctx: ExtensionCommandContext, client: ProjectClient, signal: AbortSignal, current: () => boolean) => Promise<void>, openFailure = OPERATION_FAILED) => {
     pi.registerCommand(name, { description, async handler(_args, ctx) {
       if (!ctx.hasUI || !ctx.isProjectTrusted()) {
@@ -202,28 +216,28 @@ export function registerProjectCommands(pi: ExtensionAPI, env: NodeJS.ProcessEnv
     }
   }, UNCHECKED);
 
-  owned("ss-knowledge", "Activar, desactivar o restablecer fuentes de conocimiento adicionales", async (ctx, brain, signal, current) => {
-    const canRead = () => current() && pi.getActiveTools().includes("ss_knowledge_list");
-    need(canRead());
-    const scope = resolveScope(ctx.cwd, env);
-    const listed = await scope.call("list", {}, signal);
-    if (listed.status === "unbound") { ctx.ui.notify("Vincula primero un Project principal con /ss-project.", "info"); return; }
-    need(canRead() && scope.valid() && listed.status === "listed" && uuid(listed.project_id));
+  owned("ss-knowledge", "Activar, desactivar o restablecer fuentes de conocimiento de solo lectura", async (ctx, brain, signal, current) => {
+    const activeTool = () => current() && pi.getActiveTools().includes("ss_knowledge_list");
+    need(activeTool());
+    const scope = hooks.sourcesScope(ctx);
+    const canRead = () => activeTool() && scope.valid();
+    const binding = await sourcePrincipal(scope, brain, signal, canRead);
+    need(binding !== undefined && canRead());
     const catalog = visibleProjects(await brain.call("list", {}, signal));
-    const principal = catalog.find(p => p.id === listed.project_id);
-    need(principal && canRead() && scope.valid() && !signal.aborted);
-    observeBrain(pi,ctx,{kind:"project",value:principal.title});
-    const preference = sourcesPreference(await hooks.profile(), ctx.cwd, principal.id, brain.authority.vaultScope);
-    await sourcesMenu(dialogs(ctx.ui, () => canRead() && scope.valid(), signal), {
+    const principal = catalog.find(p => p.id === binding);
+    need((binding === null || principal) && canRead());
+    observeBrain(pi, ctx, { kind: "project", value: principal?.title ?? null });
+    const preference = await hooks.preference(ctx, binding, brain.authority.vaultScope);
+    const allowed = () => canRead() && preference.valid();
+    await sourcesMenu(dialogs(ctx.ui, allowed, signal), {
       status: async () => ({ principal, memory: "unavailable" }),
       list: async () => catalog,
       selected: async () => preference.ids,
       async apply(ids) {
-        need(canRead() && scope.valid() && !signal.aborted);
-        const latest = await scope.call("list", {}, signal);
-        need(latest.status === "listed" && latest.project_id === principal.id && canRead() && scope.valid() && !signal.aborted);
+        need(allowed() && await sourcePrincipal(scope, brain, signal, allowed) === binding);
         const active = visibleProjects(await brain.call("list", {}, signal));
-        need(canRead() && scope.valid() && !signal.aborted && active.some(p => p.id === principal.id) && ids.every(id => active.some(p => p.id === id)));
+        need(allowed() && [binding, ...ids].every(id => id === null || active.some(p =>
+          p.id === id && catalog.some(before => before.id === id && before.path === p.path && before.title === p.title))));
         preference.commit(ids);
         hooks.changed(false);
       },

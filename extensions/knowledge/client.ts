@@ -55,7 +55,13 @@ export function decodeReceipt(output: Uint8Array, requestId: string, op: Operati
   return r;
 }
 
-export function resolveScope(cwd: string, source: NodeJS.ProcessEnv) {
+type SourceOperation = "list" | "read";
+export interface SourceScope {
+  valid(): boolean;
+  call(operation: SourceOperation, args: ObjectValue, signal: AbortSignal): Promise<ObjectValue>;
+}
+
+function scopedNotes(cwd: string, source: NodeJS.ProcessEnv) {
   const selection = selectExecutable(source), env = minimalEnvironment(source);
   const executable = resolveExecutable(selection, cwd), vaultMatches = configuredVaultGuard(env);
   const bindings = [join(cwd, ".brain.toml"), join(cwd, ".brain-notes.toml")];
@@ -67,7 +73,8 @@ export function resolveScope(cwd: string, source: NodeJS.ProcessEnv) {
     } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return null; throw e; }
   };
   const initial = bindings.map(stamp);
-  if (initial.every(s => s === null) || !vaultMatches()) throw new Error("Knowledge binding unavailable");
+  if (!vaultMatches()) throw new Error("Knowledge configuration unavailable");
+  const hasMarker = initial.some(s => s !== null);
   let changed = false;
   const valid = () => {
     if (changed) return false;
@@ -78,7 +85,25 @@ export function resolveScope(cwd: string, source: NodeJS.ProcessEnv) {
     } catch { changed = true; }
     return !changed;
   };
-  return { valid, call: makeCall(executable, cwd, env) };
+  return { hasMarker, valid, call: makeCall(executable, cwd, env) };
+}
+
+export function resolveScope(cwd: string, source: NodeJS.ProcessEnv) {
+  const { hasMarker, valid, call } = scopedNotes(cwd, source);
+  if (!hasMarker) throw new Error("Knowledge binding unavailable");
+  return { valid, call };
+}
+
+/** Source discovery can observe missing markers; only explicit Notes reads use this route. */
+export function resolveSourceScope(cwd: string, source: NodeJS.ProcessEnv): SourceScope {
+  const { hasMarker, valid, call } = scopedNotes(cwd, source);
+  return { valid, async call(op, args, signal) {
+    if (!valid() || signal.aborted) return { status: "unavailable" };
+    // Marker absence is only a candidate. Source discovery checks it with Brain before use.
+    if (op === "list" && Object.keys(args).length === 0) return hasMarker ? call(op, args, signal) : { status: "unbound" };
+    if ((op === "list" || op === "read") && uuid(args.project_id)) return call(op, args, signal);
+    return { status: "invalid" };
+  } };
 }
 
 function makeCall(executable: string, cwd: string, env: NodeJS.ProcessEnv): Call {

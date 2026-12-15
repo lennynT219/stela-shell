@@ -172,12 +172,12 @@ export async function projectMenu(ui: Menu, folderName: string, port: ProjectMen
 
 export async function sourcesMenu(ui: Menu, port: SourcesMenuPort) {
   const { principal } = await port.status();
-  if (!principal) return ui.notify("Vincula primero un Project principal con /ss-project.", "info");
-  const projects = (await port.list()).filter(project => project.id !== principal.id);
+  const projects = (await port.list()).filter(project => project.id !== principal?.id);
+  const title = principal ? `Fuentes de conocimiento · Principal: ${principal.title} (fija)` : "Fuentes de conocimiento · Solo este chat";
   const initial = await port.selected();
   const selected = new Set(projects.filter(p => initial.includes(p.id)).map(p => p.id));
   while (true) {
-    const action = await choose(ui, `Fuentes de conocimiento · Principal: ${principal.title} (fija)`, [
+    const action = await choose(ui, title, [
       ...projects.map(p => ({ label: `[${selected.has(p.id) ? "x" : " "}] ${label(p)} · solo lectura`, value: p.id })),
       { label: "Aplicar", value: "apply" },
       { label: "Restablecer", value: "reset" },
@@ -187,7 +187,9 @@ export async function sourcesMenu(ui: Menu, port: SourcesMenuPort) {
     if (action === "apply" || action === "reset") {
       const ids = action === "reset" ? [] : projects.filter(p => selected.has(p.id)).map(p => p.id);
       await port.apply(ids);
-      ui.notify(ids.length ? `Fuentes adicionales activas: ${ids.length}.` : "Solo queda activa la fuente principal.", "info");
+      ui.notify(principal
+        ? (ids.length ? `Fuentes adicionales activas: ${ids.length}.` : "Solo queda activa la fuente principal.")
+        : (ids.length ? `Fuentes de solo lectura para este chat: ${ids.length}.` : "Este chat no tiene fuentes de conocimiento activas."), "info");
       return;
     }
     if (selected.has(action)) selected.delete(action); else selected.add(action);

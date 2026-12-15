@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, fstatSync, lstatSync, openSync, readSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, normalize } from "node:path";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { uuid } from "../memory/protocol.ts";
 
 export interface SourcePreference {
@@ -11,6 +12,8 @@ export interface SourcePreference {
 const LIMIT = 64 * 1024;
 const absent = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
 const validIds = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.length <= 1024 && ids.every(uuid) && new Set(ids).size === ids.length;
+const pathKey = (path: string) => process.platform === "win32" ? path.toLowerCase() : path;
+const digest = (parts: readonly unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
 function read(path: string): string | null {
   try {
@@ -33,15 +36,11 @@ function read(path: string): string | null {
   } catch (e) { if (absent(e)) return null; throw e; }
 }
 
-/** Stores only explicit additional source IDs in the existing Pi profile, never notes or Memory. */
-export function sourcesPreference(profile: string, cwd: string, principal: string, vaultScope: string | undefined): SourcePreference {
-  if (!isAbsolute(profile) || !isAbsolute(cwd) || !uuid(principal) || !vaultScope) throw new Error("Invalid Knowledge preference scope");
-  const root = realpathSync.native(profile), folder = realpathSync.native(cwd);
-  const folderKey = process.platform === "win32" ? folder.toLowerCase() : folder;
-  const key = createHash("sha256").update(JSON.stringify([folderKey, principal, vaultScope])).digest("hex");
+function storedPreference(root: string, key: string, principal?: string): SourcePreference {
   const path = join(root, `ss-knowledge-${key}.json`), original = read(path);
   const ids: unknown = original === null ? [] : JSON.parse(original);
-  if (!validIds(ids) || ids.includes(principal)) throw new Error("Invalid Knowledge preferences");
+  const allowed = (ids: unknown): ids is string[] => validIds(ids) && (principal === undefined || !ids.includes(principal));
+  if (!allowed(ids)) throw new Error("Invalid Knowledge preferences");
   const valid = () => {
     try { return read(path) === original; }
     catch { return false; }
@@ -49,7 +48,7 @@ export function sourcesPreference(profile: string, cwd: string, principal: strin
   return {
     ids: Object.freeze(ids), valid,
     commit(next) {
-      if (!validIds(next) || next.includes(principal) || !valid()) throw new Error("Knowledge preferences changed");
+      if (!allowed(next) || !valid()) throw new Error("Knowledge preferences changed");
       if (JSON.stringify(next) === JSON.stringify(ids)) return;
       const temp = join(root, `.ss-knowledge-${randomUUID()}.tmp`);
       let created = false;
@@ -63,5 +62,44 @@ export function sourcesPreference(profile: string, cwd: string, principal: strin
         created = false;
       } finally { if (created) unlinkSync(temp); }
     },
+  };
+}
+
+/** Linked folders retain the existing preference key and never store notes or Memory. */
+export function sourcesPreference(profile: string, cwd: string, principal: string, vaultScope: string | undefined): SourcePreference {
+  if (!isAbsolute(profile) || !isAbsolute(cwd) || !uuid(principal) || !vaultScope) throw new Error("Invalid Knowledge preference scope");
+  const root = realpathSync.native(profile), folder = pathKey(realpathSync.native(cwd));
+  return storedPreference(root, digest([folder, principal, vaultScope]), principal);
+}
+
+type Chat = Pick<ExtensionContext, "cwd" | "sessionManager">;
+
+/** Only the human menu can commit. A copied session transcript cannot carry this allowlist. */
+export function chatSourcesPreferences() {
+  const volatile = new WeakMap<Chat["sessionManager"], { key: string; ids: readonly string[] }>();
+  return (profile: string, ctx: Chat, vaultScope: string | undefined): SourcePreference => {
+    if (!isAbsolute(profile) || !isAbsolute(ctx.cwd) || !vaultScope) throw new Error("Invalid Knowledge chat scope");
+    const manager = ctx.sessionManager, id = manager.getSessionId(), file = manager.getSessionFile();
+    const started = manager.getHeader()?.timestamp, cwd = ctx.cwd;
+    if (!id || !started || (file !== undefined && !isAbsolute(file))) throw new Error("Invalid Knowledge chat identity");
+    const root = realpathSync.native(profile), folder = pathKey(realpathSync.native(cwd));
+    const key = digest(["chat", folder, id, started, file === undefined ? null : pathKey(normalize(file)), vaultScope]);
+    const previous = volatile.get(manager);
+    const stored = file === undefined ? undefined : storedPreference(root, key);
+    const ids = stored?.ids ?? (previous?.key === key ? previous.ids : Object.freeze([]));
+    const valid = () => {
+      try {
+        return ctx.sessionManager === manager && ctx.cwd === cwd && id === manager.getSessionId() &&
+          file === manager.getSessionFile() && started === manager.getHeader()?.timestamp &&
+          pathKey(realpathSync.native(profile)) === pathKey(root) && pathKey(realpathSync.native(cwd)) === folder &&
+          (stored ? stored.valid() : volatile.get(manager) === previous);
+      } catch { return false; }
+    };
+    return { ids, valid, commit(next) {
+      if (!validIds(next) || !valid()) throw new Error("Knowledge chat preferences changed");
+      if (JSON.stringify(next) === JSON.stringify(ids)) return;
+      if (stored) stored.commit(next);
+      else volatile.set(manager, { key, ids: Object.freeze([...next]) });
+    } };
   };
 }
