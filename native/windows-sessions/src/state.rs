@@ -1,6 +1,8 @@
 use crate::framing::{id, Result};
 use crate::security::{check, validate, wide, Descriptor, Handle};
+use std::ffi::OsString;
 use std::mem::{offset_of, size_of, zeroed};
+use std::os::windows::ffi::OsStringExt;
 use std::path::{Component, Path, Prefix};
 use std::ptr::{null, null_mut};
 use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
@@ -341,21 +343,26 @@ impl Store {
     }
     pub fn ids(&self) -> Result<Vec<String>> {
         validate(self.root.0, &self.sid, true)?;
-        Ok(directory_names(
+        let mut ids = Vec::new();
+        for name in directory_names(
             self.root.0,
             "Presence scan limit reached; review stale records manually",
-        )?
-        .into_iter()
-        .filter_map(|name| {
-            name.strip_suffix(".json")
+        )? {
+            let name = name.to_str().ok_or("Invalid directory name")?;
+            if let Some(id) = name
+                .strip_suffix(".json")
                 .filter(|value| id(value.as_bytes()).is_ok() && *value != self.id)
-                .map(str::to_owned)
-        })
-        .collect())
+            {
+                ids.push(id.to_owned());
+            }
+        }
+        Ok(ids)
     }
 }
 
-pub(crate) fn directory_names(root: HANDLE, limit_diagnostic: &str) -> Result<Vec<String>> {
+// Preserve the NTFS name, even if it cannot be represented as Unicode text.
+// Every entry still consumes the scan budget; callers decide which names they recognize.
+pub(crate) fn directory_names(root: HANDLE, limit_diagnostic: &str) -> Result<Vec<OsString>> {
     let mut buffer = vec![0usize; 8192 / size_of::<usize>()];
     let mut result = Vec::new();
     let mut class = FileIdBothDirectoryRestartInfo;
@@ -384,16 +391,12 @@ pub(crate) fn directory_names(root: HANDLE, limit_diagnostic: &str) -> Result<Ve
                 {
                     return Err("Invalid directory name".into());
                 }
-                let name = String::from_utf16(std::slice::from_raw_parts(
-                    (*raw).FileName.as_ptr(),
-                    length / 2,
-                ))
-                .map_err(|_| "Invalid directory name")?;
-                if name != "." && name != ".." {
+                let name = std::slice::from_raw_parts((*raw).FileName.as_ptr(), length / 2);
+                if name != [b'.' as u16] && name != [b'.' as u16; 2] {
                     if result.len() >= 128 {
                         return Err(limit_diagnostic.into());
                     }
-                    result.push(name);
+                    result.push(OsString::from_wide(name));
                 }
                 let next = (*raw).NextEntryOffset as usize;
                 if next == 0 {

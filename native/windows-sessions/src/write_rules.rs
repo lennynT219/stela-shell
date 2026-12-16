@@ -107,7 +107,9 @@ impl Rules {
         Ok(directory_names(self.directory.0, SCAN_LIMIT)?
             .into_iter()
             .filter_map(|name| {
-                let id = name.strip_suffix(".json")?;
+                // Previous builds could leave malformed filenames. Never repair,
+                // interpret or authorize them; only exact record names are readable.
+                let id = name.to_str()?.strip_suffix(".json")?;
                 key(id).then(|| id.as_bytes().to_vec())
             })
             .collect())
@@ -237,18 +239,21 @@ fn delete(file: HANDLE) -> Result<()> {
 
 fn rename_new(file: HANDLE, destination: &str) -> Result<()> {
     let name = wide(destination)?;
-    let n = (name.len() - 1) * size_of::<u16>();
-    let size = (offset_of!(FILE_RENAME_INFO, FileName) + n).max(size_of::<FILE_RENAME_INFO>());
+    let byte_length = (name.len() - 1) * size_of::<u16>();
+    // FileNameLength excludes the terminator. The Win32 buffer must include it:
+    // without it, Windows can publish a name with trailing garbage.
+    let size = (offset_of!(FILE_RENAME_INFO, FileName) + name.len() * size_of::<u16>())
+        .max(size_of::<FILE_RENAME_INFO>());
     let mut storage = vec![0usize; size.div_ceil(size_of::<usize>())];
     let rename = storage.as_mut_ptr().cast::<FILE_RENAME_INFO>();
     unsafe {
         // Zeroed ReplaceIfExists and RootDirectory: an absolute, handle-derived destination.
-        (*rename).FileNameLength = n as u32;
+        (*rename).FileNameLength = byte_length as u32;
         let filename = rename
             .cast::<u8>()
             .add(offset_of!(FILE_RENAME_INFO, FileName))
             .cast::<u16>();
-        copy_nonoverlapping(name.as_ptr(), filename, name.len() - 1);
+        copy_nonoverlapping(name.as_ptr(), filename, name.len());
         check(SetFileInformationByHandle(
             file,
             FileRenameInfo,
@@ -312,3 +317,6 @@ pub(crate) fn run() -> Result<()> {
     };
     output(0, 1, &result.iter().map(Vec::as_slice).collect::<Vec<_>>())
 }
+
+#[cfg(test)]
+mod tests;
