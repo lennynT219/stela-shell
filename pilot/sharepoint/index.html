@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Stela · SharePoint</title>
+  <link rel="icon" href="/stela.svg">
+  <link rel="stylesheet" href="/chat.css">
+  <script type="module" src="/chat.js"></script>
+</head>
+<body>
+  <header>
+    <strong>Stela</strong><span>SharePoint</span>
+    <button id="connect" disabled>Conectar</button>
+    <button id="close" aria-label="Cerrar chat y desconectar" title="Cerrar chat y desconectar" disabled>×</button>
+  </header>
+  <main>
+    <div id="intro">
+      <img src="/stela.svg" width="86" height="86" alt="">
+      <h1>¿Qué quieres consultar?</h1>
+      <p>Pregunta por un documento de SharePoint o pide un resumen con fuentes.</p>
+    </div>
+    <section id="thread" role="log" aria-label="Conversación" tabindex="0" hidden></section>
+    <div id="compose">
+      <div id="status" role="status"></div>
+      <form>
+        <textarea rows="1" maxlength="4000" aria-label="Tu pregunta" placeholder="Escribe tu pregunta…" disabled></textarea>
+        <button id="send" aria-label="Enviar pregunta" title="Enviar" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+        </button>
+      </form>
+      <small>Solo lectura · Chat temporal</small>
+    </div>
+  </main>
+  <dialog aria-labelledby="title">
+    <h2 id="title"></h2><p id="detail"></p><div id="choices"></div>
+  </dialog>
+</body>
+</html>

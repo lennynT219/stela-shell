@@ -1,0 +1,47 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; color: #eef3fc; background: #0e111c; --sky: #8ceaff; --muted: #a3aec4 }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(ellipse 65% 55% at 50% 35%, #231e39aa, transparent) }
+button, textarea { color: inherit; font: inherit }
+button { background: none; border: 0; cursor: pointer; border-radius: 12px; padding: 9px 15px; font-weight: 550 }
+button:disabled { cursor: default }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px }
+header { display: flex; align-items: center; gap: 14px; padding: 16px clamp(12px,4vw,54px); font-size: .89rem; color: var(--muted) }
+header strong { font-size: 1.2rem; letter-spacing: -.04em; color: #f5f7ff }
+header span { border-left: 1px solid #404358; padding-left: 14px }
+#connect { margin-left: auto; font-size: .86rem; padding: 8px 14px; color: var(--sky); background: #17283c }
+#connect.online { background: none; padding: 0 }
+#connect.online::before { display: inline-block; content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4dcfff; margin: 2px 8px }
+#close { font-size: 1.5rem; padding: 0 9px; font-weight: 400 }
+button:not(:disabled):hover { background: #293249; color: white }
+main { flex: 1; display: flex; flex-direction: column; min-height: 0; justify-content: center; overflow: auto }
+#intro { text-align: center; padding: 0 20px }
+#intro img { filter: drop-shadow(0 8px 22px #6556ae45) }
+h1 { font-weight: 600; letter-spacing: -.045em; font-size: clamp(1.65rem,4vw,2.28rem); margin: 12px 0 4px }
+p { margin: 0; color: var(--muted) }
+#thread { flex: 1; min-height: 0; overflow-y: auto; padding: 12px max(18px, calc((100% - 738px) / 2)); scrollbar-color: #34415c transparent; scrollbar-width: thin }
+article { width: fit-content; white-space: pre-wrap; overflow-wrap: anywhere; margin: 20px 0 30px; line-height: 1.7 }
+.user { background: #203551; padding: 11px 18px; border-radius: 20px 20px 4px 20px; margin-left: auto; max-width: 86% }
+.assistant { padding-left: 18px; border-left: 3px solid; border-image: linear-gradient(#299df0,#4dcfff,#8ceaff) 1 }
+article strong { color: var(--sky) }
+a { color: #80ddff; text-underline-offset: 3px }
+#compose { width: min(760px,calc(100% - 32px)); margin: 0 auto; padding: 0 0 max(18px,env(safe-area-inset-bottom)) }
+#intro:not([hidden]) ~ #compose { padding-bottom: 9vh }
+#status { min-height: 32px; color: var(--sky); text-align: center; font-size: .9rem; margin: 2px 0 }
+#status.error { color: #ffcc9d }
+form { display: flex; align-items: flex-end; gap: 12px; border: 1px solid #3b435c; border-radius: 24px; background: #1a2031; padding: 12px; box-shadow: 0 12px 40px #05071338 }
+form:focus-within { border-color: #538dbb; box-shadow: 0 0 0 3px #299df011 }
+textarea { background: none; border: none; resize: none; outline: none; flex: 1; min-width: 0; padding: 8px 0 8px 10px; max-height: min(28dvh,200px); field-sizing: content }
+textarea::placeholder { color: #a3acc3 }
+#send { flex: none; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; background: linear-gradient(135deg,#8ceaff,#4dcfff); color: #072640; border-radius: 15px }
+#send:disabled { opacity: .5 }
+#send:not(:disabled):hover { filter: brightness(1.15) }
+small { color: var(--muted); display: block; text-align: center; margin-top: 12px; font-size: .78rem }
+dialog { background: #1a2031; border: 1px solid #3b435c; border-radius: 22px; padding: 25px; max-width: min(480px,92vw); color: inherit }
+dialog::backdrop { background: #030610bc }
+h2 { font-size: 1.12rem; margin: 0 0 14px }
+dialog p { font-size: .93rem; overflow-wrap: anywhere; white-space: pre-line }
+#choices { margin-top: 20px; display: grid; gap: 8px }
+#choices button:not(:last-child) { background: #253b54; color: var(--sky) }
+#choices button:hover { filter: brightness(1.2) }
+@media (max-width: 480px) { header { gap: 8px } header span { padding-left: 8px } #connect { padding: 8px } #intro p { font-size: .95rem } }
+@media (max-height: 520px) { #intro img, #intro p, small { display: none } #intro:not([hidden]) ~ #compose { padding-bottom: 10px } }
