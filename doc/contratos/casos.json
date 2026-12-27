@@ -1,0 +1,125 @@
+{
+  "valid": [
+    {
+      "name": "sp_whoami",
+      "arguments": {}
+    },
+    {
+      "name": "sp_sites",
+      "arguments": {
+        "filter": "TI"
+      }
+    },
+    {
+      "name": "sp_drives",
+      "arguments": {
+        "siteRef": "site_z8Qp2bX7dT4nK6rV9wMmK9wQ"
+      }
+    },
+    {
+      "name": "sp_children",
+      "arguments": {
+        "driveRef": "drv_4nK6rV9wMmz8Qp2bX7dTK9wQ"
+      }
+    },
+    {
+      "name": "sp_search",
+      "arguments": {
+        "siteRef": "site_z8Qp2bX7dT4nK6rV9wMmK9wQ",
+        "mode": "filename",
+        "terms": [
+          "desarrollo",
+          "software"
+        ],
+        "types": [
+          "pdf",
+          "docx"
+        ]
+      }
+    },
+    {
+      "name": "sp_stat",
+      "arguments": {
+        "itemRef": "doc_K6r3pW8vQ2xN7fT9aL5mK9wQ"
+      }
+    },
+    {
+      "name": "sp_read",
+      "arguments": {
+        "itemRef": "doc_K6r3pW8vQ2xN7fT9aL5mK9wQ"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "sp_search",
+      "arguments": {
+        "siteRef": "site_z8Qp2bX7dT4nK6rV9wMmK9wQ",
+        "mode": "phrase",
+        "terms": [
+          "desarrollo",
+          "software"
+        ],
+        "types": [
+          "pdf",
+          "docx"
+        ]
+      }
+    },
+    {
+      "name": "sp_search",
+      "arguments": {
+        "siteRef": "site_z8Qp2bX7dT4nK6rV9wMmK9wQ",
+        "mode": "filename",
+        "terms": [
+          "desarrollo",
+          "software"
+        ],
+        "types": [
+          "pdf",
+          "docx"
+        ],
+        "kql": "*"
+      }
+    },
+    {
+      "name": "sp_search",
+      "arguments": {
+        "siteRef": "site_z8Qp2bX7dT4nK6rV9wMmK9wQ",
+        "mode": "filename",
+        "terms": [
+          "desarrollo",
+          "software"
+        ],
+        "types": [
+          "exe"
+        ]
+      }
+    },
+    {
+      "name": "sp_sites",
+      "arguments": {
+        "token": "xxx"
+      }
+    },
+    {
+      "name": "sp_read",
+      "arguments": {
+        "webUrl": "https://contoso.sharepoint.com"
+      }
+    },
+    {
+      "name": "sp_stat",
+      "arguments": {
+        "itemRef": "site_z8Qp2bX7dT4nK6rV9wMmK9wQ"
+      }
+    },
+    {
+      "name": "sp_children",
+      "arguments": {
+        "driveRef": "drv_4nK6rV9wMmz8Qp2bX7dTK9wQ",
+        "cursor": "https://graph.microsoft.com/v1.0"
+      }
+    }
+  ]
+}

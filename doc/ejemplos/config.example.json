@@ -1,0 +1,17 @@
+{
+  "tenantId": "<GUID_DEL_DIRECTORIO>",
+  "clientId": "<GUID_DE_LA_APLICACION>",
+  "profile": "delegated-search",
+  "siteUrls": [
+    "https://contoso.sharepoint.com/sites/TI"
+  ],
+  "allowOneDrive": false,
+  "allowWrites": false,
+  "pageSize": 25,
+  "maxSearchPages": 4,
+  "maxDownloadBytes": 20971520,
+  "maxTextChars": 12000,
+  "maxConcurrentRequests": 3,
+  "requestTimeoutMs": 30000,
+  "cursorTtlSeconds": 600
+}

@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "data": {
+    "name": "Procedimiento de ejemplo.pdf",
+    "webUrl": "https://contoso.sharepoint.com/sites/TI/Documentos/Ejemplo.pdf",
+    "verification": "content",
+    "extraction": "partial",
+    "untrustedContent": true,
+    "blocks": [
+      {
+        "locator": {
+          "page": 1
+        },
+        "text": "Procedimiento de ejemplo. Código PR-EJ-001. Versión 2."
+      }
+    ]
+  },
+  "coverage": "partial",
+  "nextCursor": "cur_aU2pgT90mRDzK8v1qNxWK9wQ",
+  "warnings": []
+}

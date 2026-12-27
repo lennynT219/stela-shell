@@ -1,0 +1,215 @@
+{
+  "tools": [
+    {
+      "name": "sp_whoami",
+      "description": "Identifica la cuenta delegada y las capacidades disponibles.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "sp_sites",
+      "description": "Muestra solo sitios autorizados y comprobados.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^cur_[A-Za-z0-9_-]{22,96}$"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "sp_drives",
+      "description": "Lista bibliotecas permitidas para un sitio.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "siteRef": {
+            "type": "string",
+            "pattern": "^site_[A-Za-z0-9_-]{22,96}$"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^cur_[A-Za-z0-9_-]{22,96}$"
+          }
+        },
+        "required": [
+          "siteRef"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "sp_children",
+      "description": "Enumera un nivel de la biblioteca o carpeta autorizada.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "driveRef": {
+            "type": "string",
+            "pattern": "^drv_[A-Za-z0-9_-]{22,96}$"
+          },
+          "folderRef": {
+            "type": "string",
+            "pattern": "^fld_[A-Za-z0-9_-]{22,96}$"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^cur_[A-Za-z0-9_-]{22,96}$"
+          }
+        },
+        "required": [
+          "driveRef"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "sp_search",
+      "description": "Busca por nombre, contenido o frase dentro de un sitio aprobado.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "siteRef": {
+            "type": "string",
+            "pattern": "^site_[A-Za-z0-9_-]{22,96}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "filename",
+              "content",
+              "phrase"
+            ]
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "minItems": 1,
+            "maxItems": 8
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pdf",
+                "docx",
+                "txt"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^cur_[A-Za-z0-9_-]{22,96}$"
+          }
+        },
+        "required": [
+          "siteRef",
+          "mode",
+          "terms"
+        ],
+        "if": {
+          "properties": {
+            "mode": {
+              "const": "phrase"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "terms": {
+              "maxItems": 1
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "sp_stat",
+      "description": "Verifica los metadatos actuales de un documento de la sesión.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "itemRef": {
+            "type": "string",
+            "pattern": "^doc_[A-Za-z0-9_-]{22,96}$"
+          }
+        },
+        "required": [
+          "itemRef"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "sp_read",
+      "description": "Lee un fragmento de un archivo autorizado con evidencia de origen.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "itemRef": {
+            "type": "string",
+            "pattern": "^doc_[A-Za-z0-9_-]{22,96}$"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^cur_[A-Za-z0-9_-]{22,96}$"
+          }
+        },
+        "required": [
+          "itemRef"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    }
+  ]
+}

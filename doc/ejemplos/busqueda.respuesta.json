@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "data": {
+    "items": [
+      {
+        "itemRef": "doc_K6r3pW8vQ2xN7fT9aL5mK9wQ",
+        "name": "Procedimiento de desarrollo y adquisición de software.pdf",
+        "site": "TI",
+        "library": "Documentos",
+        "webUrl": "https://contoso.sharepoint.com/sites/TI/Documentos/Procedimiento.pdf",
+        "modifiedAt": "2026-03-10T14:00:00Z",
+        "verification": "metadata"
+      }
+    ]
+  },
+  "coverage": "complete_for_query",
+  "nextCursor": null,
+  "warnings": []
+}

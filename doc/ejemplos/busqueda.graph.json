@@ -1,0 +1,14 @@
+{
+  "requests": [
+    {
+      "entityTypes": [
+        "driveItem"
+      ],
+      "query": {
+        "queryString": "(FileName:\"desarrollo\" AND FileName:\"software\") AND IsDocument:true AND (FileType:pdf OR FileType:docx) AND Path:\"https://contoso.sharepoint.com/sites/TI\""
+      },
+      "from": 0,
+      "size": 25
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "sharepoint": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/opt/sharepoint/dist/cli.js",
+        "serve",
+        "--config",
+        "/home/usuario/.config/sharepoint/config.json"
+      ]
+    }
+  }
+}
