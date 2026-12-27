@@ -10,7 +10,11 @@ type Drawing = Pick<typeof import("@earendil-works/pi-tui"), "Container" | "Mark
 type Host = Pick<typeof import("@earendil-works/pi-coding-agent"), "AssistantMessageComponent" | "ToolExecutionComponent" | "copyToClipboard">;
 type ImageAction = {kind: "image" | "zoom"; image: PreviewImage};
 type Action = {kind: "reply" | "code" | "table"; text: string} | ImageAction;
-interface ChildLines {parts: readonly (readonly string[])[]; children: readonly Component[]}
+interface ChildLines {
+  children?: readonly Component[];
+  parts?: readonly (readonly string[])[];
+  entries?: readonly ({kind: "lines"; lines: readonly string[]} | {kind: "nested"; childLines: {height: number}})[];
+}
 interface Group { label: string; actions: Action[] }
 interface Button { x: number; end: number; action: Action }
 interface Row { line: string; native?: number; buttons?: Button[]; span?: BlockSpan }
@@ -29,6 +33,23 @@ const caption = (action: Action) => labels[action.kind];
 const copyWidth = (draw: Drawing, kind: Action["kind"]) => Math.max(draw.visibleWidth(labels[kind]), draw.visibleWidth("✓ Copiado"));
 const plainRows = (lines: readonly string[]): Row[] => lines.map((line, native) => ({line, native}));
 const closeLink = "\x1b]8;;\x07";
+
+/** Pi 1.11 keeps nested child output unjoined; only direct Markdown leaves are observed. */
+function childRowCounts(layout: ChildLines, total: number): number[] | undefined {
+  if (!Array.isArray(layout.children)) return;
+  const counts = Array.isArray(layout.entries) ? Array.from(layout.entries, entry => {
+    if (entry?.kind === "lines" && Array.isArray(entry.lines)) return entry.lines.length;
+    if (entry?.kind === "nested") return entry.childLines?.height;
+    return undefined;
+  }) : Array.isArray(layout.parts) ? Array.from(layout.parts, part => Array.isArray(part) ? part.length : undefined) : undefined;
+  if (!counts || counts.length !== layout.children.length) return;
+  let sum = 0;
+  for (const count of counts) {
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > total - sum) return;
+    sum += count;
+  }
+  if (sum === total) return counts as number[];
+}
 
 function replySource(node: AssistantMessageComponent, draw: Drawing, variant: (buttons: boolean) => ChatBlockVariant | undefined): Source {
   let watches: NonNullable<ReturnType<typeof watchMarkdown>>[] = [];
@@ -69,19 +90,19 @@ function replySource(node: AssistantMessageComponent, draw: Drawing, variant: (b
       const rows = plainRows(lines);
       const blocks: TextBlock[] = [];
       const body = Reflect.get(node, "contentContainer"), layout = body && Reflect.get(body, "childLines") as ChildLines | undefined;
-      if (watches.length && Array.isArray(layout?.children) && Array.isArray(layout?.parts) &&
-          layout.parts.reduce((n, part) => n + part.length, 0) === lines.length) {
+      const counts = watches.length && layout ? childRowCounts(layout, lines.length) : undefined;
+      if (counts && layout?.children) {
         let at = 0;
-        for (let i = 0; i < layout.parts.length; i++) {
-          const part = layout.parts[i], watch = watches.find(w => w.markdown === layout.children[i]);
+        for (const [i, count] of counts.entries()) {
+          const watch = watches.find(w => w.markdown === layout.children![i]);
           if (watch) {
             // Use the final native lines so reply gradients and native OSC markers remain in place.
-            const {clean, blocks: local, spans} = watch.read(lines.slice(at, at + part.length));
+            const {clean, blocks: local, spans} = watch.read(lines.slice(at, at + count));
             for (let y = 0; y < clean.length; y++) rows[at + y].line = clean[y];
             for (const [y,span] of spans) rows[at + y].span = span;
             for (const b of local) blocks.push({...b, row: b.row + at});
           }
-          at += part.length;
+          at += count;
         }
       } else if (watches.length) {
         // Unknown native layout: remove only our anchors and leave all blocks native.
