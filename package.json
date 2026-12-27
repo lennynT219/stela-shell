@@ -26,6 +26,7 @@
     "@mozilla/readability": "0.6.0",
     "@openai/codex-sdk": "0.177.3",
     "linkedom": "0.18.15",
+    "pdfjs-dist": "6.5.438",
     "turndown": "7.2.5"
   }
 }
