@@ -53,10 +53,20 @@ export function boundedText(text: string, bytes: number): string {
   return prefix + suffix;
 }
 
+// Pi 1.10 rewrites leading @ and Unicode spaces; 1.11+ tries literal spellings first.
+// Only authorize an existing first candidate, never a guessed alternative.
+function readerTarget(path: string, cwd: string): string {
+  if (!path || /^(?:@|~(?:[\\/]|$)|file:\/\/)/iu.test(path) || /[\u00a0\u2000-\u200a\u202f\u205f\u3000]/u.test(path) ||
+      (process.platform === "win32" && (/^\/(?!\/)/u.test(path) || /^[a-z]:(?![\\/])/iu.test(path)))) {
+    throw new Error("Use an explicit filesystem path without shorthand or special spaces; use ./@name for a literal @name.");
+  }
+  return realpathSync(resolve(cwd, path));
+}
+
 export function makeScope(references: string[], cwd: string, tools: string[]): Scope {
   if (!tools.length || tools.some((name) => !READ_TOOLS.includes(name as typeof READ_TOOLS[number]))) throw new Error("No supported, authorized read tools are available.");
   return {
-    roots: [...new Set(references.map((path) => realpathSync(resolve(cwd, path.replace(/^@/, "")))))]
+    roots: [...new Set(references.map((path) => readerTarget(path, cwd)))]
       .map((path) => {
         const stat = statSync(path);
         if (!stat.isFile() && !stat.isDirectory()) throw new Error("References must be regular files or directories.");
@@ -68,7 +78,7 @@ export function makeScope(references: string[], cwd: string, tools: string[]): S
 
 export function pathInScope(path: string, cwd: string, scope: Scope): boolean {
   try {
-    const target = realpathSync(resolve(cwd, path.replace(/^@/, "")));
+    const target = readerTarget(path, cwd);
     return scope.roots.some((root) => {
       const rel = relative(root.path, target);
       return rel === "" || (root.directory && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`));

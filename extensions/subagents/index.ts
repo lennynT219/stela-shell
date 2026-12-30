@@ -38,7 +38,7 @@ const assignmentSchema = {
   properties: {
     label: { type: "string", minLength: 1, maxLength: 120 },
     objective: { type: "string", minLength: 1, maxLength: 4096 },
-    references: { type: "array", minItems: 1, maxItems: 16, items: { type: "string", minLength: 1, maxLength: 1024 }, description: "Authorized existing files or directories; these bound child tool access." },
+    references: { type: "array", minItems: 1, maxItems: 16, items: { type: "string", minLength: 1, maxLength: 1024 }, description: "Existing filesystem paths bounding child access. No tilde, file URLs, special spaces or leading @ shorthand; use ./@name for a literal @name." },
     context: { type: "string", maxLength: 8192 },
     constraints: { type: "array", maxItems: 16, items: { type: "string", minLength: 1, maxLength: 1024 } },
     done_when: { type: "string", minLength: 1, maxLength: 2048 },
@@ -86,7 +86,7 @@ function registerChildGuard(pi: ExtensionAPI, rawScope: string | undefined): voi
   pi.on("tool_call", (event, ctx) => {
     if (!scope.tools.includes(event.toolName) || !pi.getAllTools().some((tool) => tool.name === event.toolName && isBuiltinReader(tool))) return block("ss-helper can only use its authorized built-in readers.");
     if (++calls > 32) return block("The bounded assignment exceeded 32 read-tool calls.");
-    const path = (event.input as { path?: unknown }).path ?? ctx.cwd;
+    const path = (event.input as { path?: unknown }).path;
     if (typeof path !== "string" || !pathInScope(path, ctx.cwd, scope)) return block("Read target is outside the assignment references or no longer exists.");
   });
   pi.on("turn_start", (_event, ctx) => {
