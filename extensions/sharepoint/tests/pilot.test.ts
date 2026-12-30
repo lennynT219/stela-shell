@@ -126,10 +126,10 @@ test("does not follow another destination, change site, reattempt denial, or use
   assert.equal(calls, 3);
 });
 
-test("extension registers only three commands and declines RPC before reading config or showing UI", async () => {
+test("extension registers only the unified command and declines RPC before reading config or showing UI", async () => {
   type Handler = (args: string, ctx: unknown) => Promise<void>;
   const commands = new Map<string, Handler>();
   extension({ on() {}, registerCommand(name: string, value: {handler: Handler}) { commands.set(name, value.handler); } } as never);
-  assert.deepEqual([...commands.keys()], ["ss-sharepoint-login", "ss-sharepoint-drives", "ss-sharepoint-logout"]);
+  assert.deepEqual([...commands.keys()], ["ss-sharepoint"]);
   for (const handler of commands.values()) await handler("", { hasUI: true, mode: "rpc", get cwd() { assert.fail("RPC should not read config"); } });
 });

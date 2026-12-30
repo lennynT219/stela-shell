@@ -44,7 +44,7 @@ with workspace() as (root, profile):
             ended_ids = {event['end'] for event in log if 'end' in event}
             if not set(ended) <= ended_ids or ended_ids.intersection(pending):
                 return False
-            if value and draft_row_start(ls, ['x' * 54, 'x' * 7] if graphics else [draft]) is None:
+            if value and draft_row_start(ls, ['x' * 51, 'x' * 10] if graphics else ['x' * 60, 'x']) is None:
                 return False
             marks = tiles(ls)
             if not graphics:
@@ -85,7 +85,7 @@ with workspace() as (root, profile):
                     button, = tiles(active)
                     for phase in ('M', 'm'):
                         t.key(f'\x1b[<0;{button.x + 4};{button.y + button.rows}{phase}'.encode())
-                    t.wait(lambda ls, value: value == draft and has(ls, 'Panel · [Cerrar]'), 'exposed click on an active face')
+                    t.wait(lambda ls, value: value == draft and has(ls, 'Brain ✦'), 'exposed click on an active face')
                     t.key(b'\x1b'); see('ss_web_search', draft, pending=('first', 'second'))
                     assert not any('end' in event for event in events()), 'using the Panel must not cancel or complete a call'
                 step(); see('ss_web_search', draft, ended=('first',), pending=('second',))

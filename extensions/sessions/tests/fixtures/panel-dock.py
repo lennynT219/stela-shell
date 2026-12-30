@@ -64,9 +64,9 @@ def check(protocol):
 
             width = 38; t.size(width)
             divider, dense = '─' * 32, 'z' * 34 + '界'  # 36 cells, counting the CJK character as two.
-            # At width 38 there are 28 text cells beside Stela (38 - 8 - 1 - 1), or 37 without graphics.
-            divider_rows = ['─' * 28, '─' * 4] if kitty else [divider]
-            dense_rows = ['z' * 28, 'z' * 6 + '界'] if kitty else [dense]
+            # At width 38 there are 25 text cells beside Stela (38 - 9 - 4), or 34 without graphics.
+            divider_rows = ['─' * 25, '─' * 7] if kitty else [divider]
+            dense_rows = ['z' * 25, 'z' * 9 + '界'] if kitty else ['z' * 34, '界']
             visible = [draft, *divider_rows, 'segunda', 'tercera', *dense_rows]
             more = '\n' + divider + '\nsegunda\ntercera\n' + dense
             t.paste(more); draft += more
@@ -78,11 +78,15 @@ def check(protocol):
                 assert (col, end - anchor + 1) == (width - 9, 4) and anchor <= last <= end
                 assert all(cells(without_images(s).rstrip()) <= col for s in lines[anchor:last + 1])
             else:
-                assert anchor > last  # The text button moves below a full row; the draft still gets its full width.
+                assert anchor == last and col > 2 + cells(dense_rows[-1])  # Beside the short continuation, never over text.
+                t.paste('k' * 28); draft += 'k' * 28
+                dense_rows[-1] += 'k' * 28
+                lines = frame(draft, lambda ls: draft_row_start(ls, dense_rows) is not None)
+                assert geometry(lines, width, kitty)[0] > last  # Full row forces the button below.
             # Tapping the upper-right margin must not open the panel or move the cursor.
             click(t, first - 1, width - 2); t.key(b'!'); draft += '!'
             typed_rows = [*dense_rows[:-1], dense_rows[-1] + '!']
-            frame(draft, lambda ls: draft_row_start(ls, typed_rows) is not None and not has(ls, 'Panel · [Cerrar'))
+            frame(draft, lambda ls: draft_row_start(ls, typed_rows) is not None and not has(ls, 'Brain ✦'))
 
             for start in (0, 7):
                 add = ''.join('\nlinea-' + str(i) for i in range(start, start + 7))
@@ -90,7 +94,7 @@ def check(protocol):
             lines = frame(draft, lambda ls: has(ls, '↑') and has(ls, 'linea-13'))
             _, col, end = geometry(lines, width, kitty)
             click(t, end, col + 1)
-            t.wait(lambda ls, d: d == draft and has(ls, 'Panel · [Cerrar]'), 'open from the bottom of a scrolled editor')
+            t.wait(lambda ls, d: d == draft and has(ls, 'Brain ✦'), 'open from the bottom of a scrolled editor')
             t.key(b'\x1b'); frame(draft, lambda ls: has(ls, 'linea-13'))
             for _ in range(16):
                 t.key(b'\x1b[A')
@@ -103,7 +107,8 @@ def check(protocol):
             _, _, end = geometry(lines, width, kitty)
             prompt_rows = ['/model', 'determ'] if kitty else ['/model determ']
             assert draft_row_start(lines, prompt_rows) is not None
-            assert lines[end + 1].lstrip().startswith('→ deterministic')
+            # At 20 columns Pi clips the label, not the selected model ID.
+            assert lines[end + 1].strip() == '→ deterministi'
             click(t, end + 1, 3)
             frame('/model ss-fixture/deterministic', lambda ls: not any(s.lstrip().startswith('→ ') for s in ls))
         finally:

@@ -53,11 +53,11 @@ def check(mode):
             if mode == 'fullscreen':
                 t.size(146)
                 t.key(b'\x1b[15~') # Fixture F5: queue one local helper from the editor.
-                t.wait(lambda l,d:has(l,'1 tarea en curso'),'active task notice')
-                toggle(); t.wait(lambda l,d:has(l,'› ') and has(l,'Revisión 1') and has(l,'▸ Capacidades'),'task and collapsed capabilities coexist')
-                t.key(b'\x1b[B'); t.wait(lambda l,d:has(l,'› ▸ Capacidades'),'arrow down reaches heading after the last task')
+                t.wait(lambda l,d:has(l,'1 tarea'),'active task notice')
+                toggle(); t.key(b'\x1bo'); t.wait(lambda l,d:has(l,'›En curso') and has(l,'Revisión 1') and has(l,'▸ Capacidades'),'task and collapsed capabilities coexist')
+                t.key(b'\x1b[B'); t.wait(lambda l,d:has(l,'›▸ Capacidades'),'arrow down reaches heading after the last task')
                 t.key(b'\r'); t.wait(lambda l,d:has(l,'▾ Capacidades') and has(l,'Revisión 1'),'enter expands without opening task details')
-                t.key(b'\x1b[A'); t.wait(lambda l,d:any('› ' in s and 'Revisión 1' in s for s in l),'arrow up returns to task')
+                t.key(b'\x1b[A'); t.wait(lambda l,d:any('›En curso' in s and 'Revisión 1' in s for s in l),'arrow up returns to task')
                 t.key(b'\r'); t.wait(lambda l,d:has(l,'Objetivo: Fixture 1'),'enter inspects the selected task')
                 t.key(b'\x1b'); t.wait(lambda l,d:has(l,'▾ Capacidades') and not has(l,'Objetivo:'),'return leaves section expanded')
         finally:

@@ -29,7 +29,9 @@ def check(mode, width):
             wait('ready', '', words='Ctx ')
             t.key(FOCUS); t.paste(DRAFT)
             wait('focus shortcut does not open a closed Panel', DRAFT, words='segunda línea')
-            t.key(F5); wait('active task in closed chat', DRAFT, words='1 tarea en curso')
+            t.key(F5)
+            if width >= 112:
+                wait('active task in closed chat', DRAFT, words='1 tarea')
             t.key(TOGGLE)
             if width >= 112:
                 wait('Alt+A opens without focusing the Panel', DRAFT, panel=True, words='En curso ✦ Revisión 1')
@@ -43,7 +45,7 @@ def check(mode, width):
                 t.key(TOGGLE); wait('Alt+A closes even from the focused list', DRAFT+'xy', words='segunda líneaxy')
                 t.key(b'z'); wait('closing returns keyboard input to the draft', DRAFT+'xyz', words='segunda líneaxyz')
             else:
-                wait('narrow Panel still takes focus', DRAFT, panel=True, focused=True)
+                wait('narrow Panel still takes focus', DRAFT, panel=True, focused=True, words='En curso ✦ Revisión 1')
                 t.key(b'x'); t.key(ESC)
                 wait('Esc closes the narrow Panel without typing into the draft', DRAFT, words='segunda línea')
                 t.key(b'y'); wait('typing resumes after the narrow Panel closes', DRAFT+'y', words='segunda líneay')

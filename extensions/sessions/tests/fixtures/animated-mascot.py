@@ -33,7 +33,7 @@ with workspace() as (root, profile):
         witnessed=set()
         def ready(ls,logical):
             if logical!=value or not has(ls,'Ctx '): return False
-            if value and draft_row_start(ls,['x'*54,'x'*7] if value==draft else value.splitlines()) is None: return False
+            if value and draft_row_start(ls,['x'*51,'x'*10] if value==draft else value.splitlines()) is None: return False
             if wait and {'wait':wait} not in ledger(): return False
             if status is not None and {'settled':status} not in ledger(): return False
             if message and not has(ls,message): return False
@@ -71,9 +71,9 @@ with workspace() as (root, profile):
             assert ':'.join(p.digest for p in tiles(ls))==keys['calm'], 'recalling a draft is not typing its first character'
         elif scenario=='helper':
             # The parent's low-level run has ended; Stela must keep thinking through the real before-settle wait.
-            t.paste('Consulta'); t.key(b'\r'); see(think,changes=3,message='1 tarea en curso')
+            t.paste('Consulta'); t.key(b'\r'); see(think,changes=3,message='1 tarea')
             events=ledger('events'); assert {'type':'end'} in events and not any(e['type']=='settled' for e in events)
-            t.paste(draft); see(think,draft,changes=2,message='1 tarea en curso')
+            t.paste(draft); see(think,draft,changes=2,message='1 tarea')
             t.key(b'\x1b[17~'); see(calm,draft,message='INTEGRATED')
             events=ledger('events'); assert [e['aborted'] for e in events if e['type']=='settled']==[False]
             boundary=len(events); t.key(b'\r'); see(sleep,changes=2)
@@ -88,15 +88,15 @@ with workspace() as (root, profile):
             assert [e for e in log if 'end' in e]==[{'end':f'catalog-{i}','error':True} for i in range(1,24)]
             assert (root/'sample.txt').read_text()=='synthetic reference'
         else:
-            t.paste('Solape'); t.key(b'\r'); tool('ss_knowledge_list',wait='root-B'); t.paste(draft)
-            active=tool('ss_knowledge_list',draft,wait='root-A')
+            t.paste('Solape'); t.key(b'\r'); tool('ss_web_search',wait='root-B'); t.paste(draft)
+            active=tool('ss_web_search',draft,wait='root-A')
             if mode=='fullscreen':
                 p,=tiles(active)
                 for phase in ('M','m'): t.key(f'\x1b[<0;{p.x+4};{p.y+p.rows}{phase}'.encode())
-                t.wait(lambda ls,d:d==draft and has(ls,'Panel · [Cerrar]'),'active Panel button'); t.key(b'\x1b')
-                tool('ss_knowledge_list',draft); assert not any('end' in e for e in ledger())
+                t.wait(lambda ls,d:d==draft and has(ls,'Brain ✦'),'active Panel button'); t.key(b'\x1b')
+                tool('ss_web_search',draft); assert not any('end' in e for e in ledger())
             step(); tool('ss_web_search',draft); step(); tool('codemode',draft,wait='outer-start')
-            step(); tool('ss_memory_read',draft,wait='child-B'); step(); tool('ss_web_search',draft)
+            step(); tool('codemode',draft,wait='child-B'); step(); tool('codemode',draft)
             step(); tool('codemode',draft,wait='outer-end'); step(); see(calm,draft,status=False)
             assert {'end':'first','error':True} in ledger()
             assert [e['name'] for e in ledger() if e.get('parent')=='script']==['ss_memory_read','ss_web_search']

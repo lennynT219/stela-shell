@@ -10,7 +10,7 @@ from kitty_portrait import PLACEMENT, without_images
 from terminal_fixture import ANSI, F8, Terminal, has
 
 BG = re.compile(r'\x1b\[48;(2;\d+;\d+;\d+|5;\d+)m')
-FOOTER = 'Ctx 0% · US$0.00 · deterministic'
+FOOTER = 'Ctx ──────── 0% · US$0.00  │  deterministic'
 WIDTH = 54
 
 
@@ -48,7 +48,7 @@ def measure(lines, expected_rows, width, kitty, gap):
         fills.append(m[1])
     assert len(set(fills)) == 1
     assert (start - top, bottom - end) == (1, 1), (start - top, bottom - end, expected_rows)
-    foot = [i for i, s in enumerate(text) if s.strip() == FOOTER]
+    foot = [i for i, s in enumerate(text) if s.strip() == (FOOTER if width == WIDTH else 'Ctx ──── 0% · US$0.00 │ deterministic')]
     assert len(foot) == 1 and foot[0] - bottom - 1 == gap, (foot, bottom, gap)
     assert '─' * width not in '\n'.join(text[top:foot[0] + 1])
     target = None
@@ -99,21 +99,21 @@ def check(theme, kitty, rgb, no_color=False):
             if target:
                 for end in ('M', 'm'):
                     mouse(t, 0, *target, end)
-                t.wait(lambda ls, d: has(ls, 'Panel · [Cerrar]') and d == draft, 'click exposed pixels beside footer')
+                t.wait(lambda ls, d: has(ls, 'Brain ✦') and d == draft, 'click exposed pixels beside footer')
                 t.key(b'\x1b'); lines = capture(t, draft, 'Final sin enviar.')
                 row = next(i for i, s in enumerate(lines) if 'Final sin enviar.' in plain(s))
-                mouse(t, 0, row, 0, 'M'); mouse(t, 32, row, 4, 'M')
+                mouse(t, 0, row, 2, 'M'); mouse(t, 32, row, 6, 'M')
                 selected = capture(t, draft, 'Primera linea.')
                 assert re.search(r'\x1b\[7mFinal', selected[row]) and not PLACEMENT.search(selected[row])
-                mouse(t, 0, row, 4, 'm'); mouse(t, 0, row, 1, 'M'); mouse(t, 0, row, 1, 'm'); t.key(b'\x05')
+                mouse(t, 0, row, 6, 'm'); mouse(t, 0, row, 1, 'M'); mouse(t, 0, row, 1, 'm'); t.key(b'\x05')
                 t.key(b'\x1bOR'); with_widget = capture(t, draft, 'BELOW-FIXTURE')
                 words = [plain(s).strip() for s in with_widget]
                 assert words.count(FOOTER) == 1 and words.index(FOOTER) > words.index('BELOW-FIXTURE') > row
                 t.key(b'\x1bOR'); t.wait(lambda ls, d: not has(ls, 'BELOW-FIXTURE'), 'widget removed')
-                t.size(38); narrow = capture(t, draft, FOOTER); measure(narrow, draft.split('\n'), 38, kitty, 1); t.size(WIDTH)
+                t.size(38); narrow = capture(t, draft, 'Ctx '); measure(narrow, draft.split('\n'), 38, kitty, 1); t.size(WIDTH)
             dense = 'X' * (WIDTH - 3)
-            # Kitty: 54 - 9 reserved columns - 1 cursor = 44. No graphics lane for [Panel].
-            dense_rows = ['X' * 44, 'X' * 7] if kitty else [dense]
+            # Kitty: 54 - 9 reserved columns - 4 padding = 41. No graphics lane for [Panel].
+            dense_rows = ['X' * 41, 'X' * 10] if kitty else ['X' * 50, 'X']
             expected = draft.split('\n') + dense_rows
             t.paste('\n' + dense); draft += '\n' + dense
             lines = capture(t, draft, dense_rows[0]); assert measure(lines, expected, WIDTH, kitty, 0)[0] == spec

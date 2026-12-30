@@ -21,7 +21,8 @@ test("rejected scopes show only known labels and counts, never unknown values or
       token_type: "Bearer", access_token: "private-fixture-token", expires_in: 3600 });
   });
   await assert.rejects(login, (error: Error) => {
-    assert.match(error.message, /Alcances no admitidos: openid, Files\.Read\.All, User\.Read \(mayúsculas\/minúsculas distintas\), 2 sin identificar\./u);
+    assert.doesNotMatch(error.message, /openid/iu);
+    assert.match(error.message, /Alcances no admitidos: Files\.Read\.All, User\.Read \(mayúsculas\/minúsculas distintas\), 2 sin identificar\./u);
     assert.doesNotMatch(error.message, /private-fixture|fixture-code|unknown\.example|user\.read/u);
     return true;
   });

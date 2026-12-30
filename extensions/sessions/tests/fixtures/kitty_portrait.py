@@ -37,6 +37,8 @@ def tiles(lines, expected=None):
             assert all(p[1] == 'm=1' for p in packets[1:-1])
             assert all(a.end() == b.start() for a, b in zip(packets, packets[1:]))
         png = base64.b64decode(''.join(p[2] for p in packets), validate=True)
+        if (head['c'], head['r']) == ('2', '1'):  # Tool-card pictogram, not the editor portrait.
+            continue
         result.append(Tile(packets[0].start(), y, int(head['c']), int(head['r']), hashlib.sha256(png).hexdigest(), head['i']))
     if expected is not None and result:
         hashes = [t.digest for t in result]

@@ -18,7 +18,7 @@ with workspace() as (root,profile):
             if fresh:
                 t.paste('Find the synthetic evidence'); t.key(b'\r')
                 t.wait(lambda l,d:has(l,'INTEGRATED'),'real helper result delivered')
-            t.key(b'\x1ba'); t.wait(lambda l,d:has(l,'Subagentes · 1 lanzado') and not any('│' in s and 'Source evidence' in s.split('│')[-1] for s in l),'one admission, no active row')
+            t.key(b'\x1ba'); t.wait(lambda l,d:has(l,'Subagentes ✦ 1 lanzado') and not has(l, 'En curso ✦ Source evidence'),'one admission, no active row')
         finally: t.close()
         rows=[json.loads(l) for l in session.read_text().splitlines()]
         ids=[r['data'] for r in rows if r.get('customType')=='stela-subagent-admitted']

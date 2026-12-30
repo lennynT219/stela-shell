@@ -87,11 +87,11 @@ def check(mode, scenario):
             if mode == 'fullscreen':
                 for end in ('M', 'm'):
                     t.key(f'\x1b[<0;{WIDTH - 4};{foot + 1}{end}'.encode())
-                t.wait(lambda ls, draft: draft == 'Luz' and has(ls, 'Panel · [Cerrar]'), 'exposed click beside footer')
+                t.wait(lambda ls, draft: draft == 'Luz' and has(ls, 'Brain ✦'), 'exposed click beside footer')
                 t.key(b'\x1b'); see('Luz', 'calm')
             dense = 'x' * (WIDTH - 3); t.paste('\n' + dense)
-            # At 64 columns the 61-letter logical line wraps at 54 (9 reserved, 1 for the cursor).
-            see('Luz\n' + dense, 'calm', rows=['Luz', 'x' * 54, 'x' * 7])
+            # At 64 columns the 61-letter logical line wraps at 51 (9 reserved, 4 for padding).
+            see('Luz\n' + dense, 'calm', rows=['Luz', 'x' * 51, 'x' * 10])
             t.key(b'\x03'); see('', 'sleep')
             t.paste('Un turno local'); t.key(b'\r')
             see('', 'think', text='TEXTO_EN_CURSO', changes=2)

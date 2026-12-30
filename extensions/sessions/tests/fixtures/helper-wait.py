@@ -9,7 +9,7 @@ from terminal_fixture import Terminal, has
 
 FRAMES = json.load(sys.stdin)
 DRAFT = 'sigo escribiendo'
-ACTIVE = '1 tarea en curso'
+ACTIVE = '1 tarea'
 
 
 def anchor(lines):
@@ -82,9 +82,9 @@ def check(mode):
             t.paste(DRAFT); ls = see(t, DRAFT, 'think', ACTIVE)
             if mode == 'fullscreen':
                 assert {'type':'tool','name':'fixture_hold','error':False} in events()
-                t.click(ls, 'Ver actividad')
-                ls = t.wait(lambda ls, d: d == DRAFT and has(ls, 'Subagentes · 1 lanzado') and has(ls, 'Cerrar'), 'open Panel while waiting')
-                t.click(ls, 'Cerrar'); see(t, DRAFT, 'think', ACTIVE)
+                t.key(b'\x1ba')
+                ls = t.wait(lambda ls, d: d == DRAFT and has(ls, 'Subagentes ✦ 1 lanzado') and has(ls, '×'), 'open Panel while waiting')
+                t.click(ls, '×'); see(t, DRAFT, 'think', ACTIVE)
                 peer_question(DRAFT, 'think'); see(t, DRAFT, 'think', ACTIVE)
             assert closures() == []
             t.key(b'\x1b[17~')  # Release only the helper in this workspace.
