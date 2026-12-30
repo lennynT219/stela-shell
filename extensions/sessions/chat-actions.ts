@@ -1,5 +1,6 @@
 import type { AssistantMessageComponent, ExtensionAPI, ExtensionContext, ToolExecutionComponent } from "@earendil-works/pi-coding-agent";
 import type { Component, Container, Image, TUI, TuiMouseEvent } from "@earendil-works/pi-tui";
+import { childRowCounts, type ChildLines } from "./child-lines.ts";
 import { watchMarkdown, type BlockSpan, type TextBlock } from "./chat-action-content.ts";
 import type { ChatBlockStyle, ChatBlockVariant } from "./chat-block-style.ts";
 import { copyChatImage, MAX_IMAGE_BYTES, type ImageCopy } from "./chat-image-clipboard.ts";
@@ -10,11 +11,6 @@ type Drawing = Pick<typeof import("@earendil-works/pi-tui"), "Container" | "Mark
 type Host = Pick<typeof import("@earendil-works/pi-coding-agent"), "AssistantMessageComponent" | "ToolExecutionComponent" | "copyToClipboard">;
 type ImageAction = {kind: "image" | "zoom"; image: PreviewImage};
 type Action = {kind: "reply" | "code" | "table"; text: string} | ImageAction;
-interface ChildLines {
-  children?: readonly Component[];
-  parts?: readonly (readonly string[])[];
-  entries?: readonly ({kind: "lines"; lines: readonly string[]} | {kind: "nested"; childLines: {height: number}})[];
-}
 interface Group { label: string; actions: Action[] }
 interface Button { x: number; end: number; action: Action }
 interface Row { line: string; native?: number; buttons?: Button[]; span?: BlockSpan }
@@ -33,23 +29,6 @@ const caption = (action: Action) => labels[action.kind];
 const copyWidth = (draw: Drawing, kind: Action["kind"]) => Math.max(draw.visibleWidth(labels[kind]), draw.visibleWidth("✓ Copiado"));
 const plainRows = (lines: readonly string[]): Row[] => lines.map((line, native) => ({line, native}));
 const closeLink = "\x1b]8;;\x07";
-
-/** Pi 1.11 keeps nested child output unjoined; only direct Markdown leaves are observed. */
-function childRowCounts(layout: ChildLines, total: number): number[] | undefined {
-  if (!Array.isArray(layout.children)) return;
-  const counts = Array.isArray(layout.entries) ? Array.from(layout.entries, entry => {
-    if (entry?.kind === "lines" && Array.isArray(entry.lines)) return entry.lines.length;
-    if (entry?.kind === "nested") return entry.childLines?.height;
-    return undefined;
-  }) : Array.isArray(layout.parts) ? Array.from(layout.parts, part => Array.isArray(part) ? part.length : undefined) : undefined;
-  if (!counts || counts.length !== layout.children.length) return;
-  let sum = 0;
-  for (const count of counts) {
-    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > total - sum) return;
-    sum += count;
-  }
-  if (sum === total) return counts as number[];
-}
 
 function replySource(node: AssistantMessageComponent, draw: Drawing, variant: (buttons: boolean) => ChatBlockVariant | undefined): Source {
   let watches: NonNullable<ReturnType<typeof watchMarkdown>>[] = [];

@@ -1,10 +1,11 @@
 import type { BashExecutionComponent, CustomEditor, Theme } from "@earendil-works/pi-coding-agent";
+import { childRowCounts, type ChildLines } from "./child-lines.ts";
 import type { Component, Container, TUI } from "@earendil-works/pi-tui";
 import { editorKeyLabel, noticeInk } from "./editor-notice-style.ts";
 
 type Drawing = Pick<typeof import("@earendil-works/pi-tui"), "Container" | "Spacer" | "TruncatedText" | "visibleWidth">;
 type Host = { CustomEditor: typeof CustomEditor; BashExecutionComponent?: typeof BashExecutionComponent };
-type NativeLayout = { width: number; children: Component[]; parts: (readonly string[])[]; lines: readonly string[] };
+type NativeLayout = ChildLines & { width: number; joined?: readonly string[]; lines?: readonly string[] };
 
 function nativeQueue(tui: TUI, host: Host, draw: Drawing): Container | undefined {
   // Pi 1.7 mounts these same seven containers in regular and fullscreen mode,
@@ -80,15 +81,16 @@ export function mountEditorQueue(tui: TUI, host: Host, draw: Drawing, theme: The
     const original = render.call(this, width);
     if (this !== queue || width < 3 || this.children.length < 3) return original;
     const layout = Reflect.get(this, "childLines") as NativeLayout | undefined;
-    if (layout?.width !== width || layout.lines !== original || !Array.isArray(layout.children) || !Array.isArray(layout.parts) ||
-        layout.children.length !== this.children.length || layout.parts.length !== this.children.length ||
-        !this.children.every((child, i) => child === layout.children[i]) || !layout.parts.every(Array.isArray)) return original;
+    if (layout?.width !== width || (layout.entries ? layout.joined : layout.lines) !== original) return original;
+    const counts = childRowCounts(layout, original.length);
+    if (!counts || counts.length !== this.children.length ||
+        !this.children.every((child, i) => child === layout.children?.[i])) return original;
     const labels = replacements(this.children, draw, host, theme, width, dequeueKey());
     if (!labels) return original;
     const rows = original.slice();
     let y = 0;
-    for (let i = 0; i < layout.parts.length; i++) {
-      const text = labels.get(i), count = layout.parts[i].length;
+    for (let i = 0; i < counts.length; i++) {
+      const text = labels.get(i), count = counts[i];
       if (text !== undefined) {
         if (count !== 1 || y >= rows.length) return original;
         const line = new draw.TruncatedText(text, 1, 0).render(width);
