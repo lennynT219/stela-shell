@@ -144,17 +144,18 @@ export const openPinned: Open = async (url, address, signal, options = {}) => {
   });
 };
 
-/** Independently bound wire and decoded bytes; pipeline destroys every owned stage on abort/failure. */
-export async function collect(response: IncomingMessage, signal: AbortSignal): Promise<Buffer> {
+/** Independently bound wire and decoded bytes; pipeline destroys every owned stage on abort/failure.
+ * Web always uses MAX_BODY; the plugin downloader supplies its own fixed file-format limit. */
+export async function collect(response: IncomingMessage, signal: AbortSignal, maxBytes = MAX_BODY): Promise<Buffer> {
   const length = response.headers["content-length"];
-  if (length && (!/^\d+$/.test(length) || Number(length) > MAX_BODY)) throw new WebError("BODY_TOO_LARGE");
+  if (length && (!/^\d+$/.test(length) || Number(length) > maxBytes)) throw new WebError("BODY_TOO_LARGE");
   const encoding = (response.headers["content-encoding"] ?? "identity").toLowerCase().trim();
   const decoder = encoding === "gzip" ? createGunzip() : encoding === "deflate" ? createInflate() : encoding === "br" ? createBrotliDecompress() : undefined;
   if (encoding !== "identity" && !decoder) throw new WebError("UNSUPPORTED_ENCODING");
   const limiter = () => {
     let size = 0;
     return new Transform({ transform(chunk, _encoding, done) {
-      size += chunk.length; done(size > MAX_BODY ? new WebError("BODY_TOO_LARGE") : null, chunk);
+      size += chunk.length; done(size > maxBytes ? new WebError("BODY_TOO_LARGE") : null, chunk);
     } });
   };
   const chunks: Buffer[] = [];

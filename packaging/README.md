@@ -11,12 +11,16 @@ The report follows the relative literal module and resource references from `pac
 
 | Keep in the execution payload | Keep in Git or prepare separately |
 | --- | --- |
-| The seven extension entries and their shared modules, including SharePoint and the tool cards loaded by Sessions, and the compiled Stela art. | Tests, fixtures, editable SVG/HTML, the approved cover, and the artwork generators. They are not runtime dependencies. |
+| The seven extension entries and their shared modules, including SharePoint, the plugin manager and the tool cards loaded by Sessions, and the compiled Stela art. | Tests, fixtures, editable SVG/HTML, the approved cover, and the artwork generators. Optional plugin packages are separate distributions. Never include the profile’s `ss-plugins/` registry, installed copies, settings or data. |
 | The three active prompt documents under `extensions/{method,subagents}/assets/` and both extraction entry points (Web and SharePoint PDF). Include the applicable third-party notices. | Rust sources and both `Cargo.lock` files are build inputs. Do not copy whole `target/` or `node_modules/` trees from a developer's checkout. |
-| The POSIX supervisor for Linux. On Windows, place a compatible `stela-job.exe` and `stela-sessions.exe` in the distinct paths reported by the inventory. They are not interchangeable. | Pi and its runtime, Brain, and the Codex SDK's locked platform dependency are supplied by their own channels. A build is not implicit in the inventory; check the available platform artifact before release. |
+| The POSIX supervisor for Linux. On Windows, place a compatible `stela-job.exe` (delegation and plugin calls) and `stela-sessions.exe` in the distinct paths reported by the inventory. They are not interchangeable. | Pi and its runtime, Brain, and the Codex SDK's locked platform dependency are supplied by their own channels. A build is not implicit in the inventory; check the available platform artifact before release. |
 | The package manifest and lockfile; keep Pi's one loading route per extension. | Never package `.brain.toml` or its lock, the vault, profiles (including their `sharepoint.json`), junctions, logins, sessions, or previews. The development binding remains untouched. |
 
 The inventory is conservative: it lists the shared source graph for both targets, including platform adapters. A Windows binary marked present is only an existing file, not a verified release artifact. Codex and Brain retain separate account and context controls. Node worker limits remain a requirement for Web's HTML extraction; this inventory does not enable an alternate extractor.
+
+## Optional plugin archives (separate from the runtime inventory)
+
+`node --experimental-strip-types packaging/pack-plugin.mjs PREPARED_DIRECTORY OUTPUT.ssplugin` writes a single new archive for the current host target. It does not build, execute, install or publish anything. The CLI is an authoring tool; neither it nor a catalog or optional package belongs to the runtime payload. See [format, catalog metadata and the Finance example](../extensions/plugins/README.md#versioned-distribution-file). Never declare settings, credentials, databases or exports as package files.
 
 ## Verification before v1
 

@@ -4,6 +4,12 @@ An owned stela-shell capability using Pi's public extension API. It connects **l
 
 Tools use the `ss` namespace and short titles **Sesiones** / **Enviar mensaje**. See **Naming conventions** in the StelaShell Brain Project. When upgrading, check explicit tool selections and name-based rules before reloading; the transport's stored names are not a migration target.
 
+## Optional plugins
+
+Open `/ss-plugins` without arguments in an idle primary TUI in a trusted folder. Type to filter by ID, version or author, press Intro for actions and Esc to return. The list and details appear side by side from 84 columns. Install a local `.ssplugin` file or `latest.json` pointer (also offline), a development folder, a public GitHub Releases asset or one item from a static catalog. Choose the catalog when prompted or set `SS_PLUGINS_CATALOG` to an absolute JSON path or supported public GitHub URL. No default source, background fetch, automatic update or publisher authentication. Updating from the stored source is explicit and uses one final review. The replacement keeps the activation scope, folder settings and data locations; it does not migrate data.
+
+Installations start inactive. Configure non-secret JSON and separately authorize this chat or future visits to this folder. No model tool administers plugins. Disabling withdraws calls now; Pi may keep an inert slash entry until `/reload`. Uninstall removes the profile registration, not plugin data or the source. **External programs run with your OS permissions**, outside the file-tool preflight below. See the [plugin contract and verification guide](../plugins/README.md).
+
 ## External writes: Linux and Windows file-tool preflight
 
 In a primary Linux or Windows session, Sessions checks the location of Pi's `edit` and `write` calls, including calls nested in Codemode. The project is the canonical session working directory, not a Git root inferred from a parent directory. There is no extra location prompt for a verified target inside it. Outside, if no rule matches, the TUI shows the operation and resolved filename. **Cancelar** or Esc blocks it. **Permitir una vez** permits only that call. **Permitir y recordar** offers the exact file or, where available, its extension in that one directory, without subdirectories. The rule is local to this working folder and profile. `/ss-permissions` lists and revokes remembered rules. New grants require the TUI; a tool result or peer message cannot authorize one.

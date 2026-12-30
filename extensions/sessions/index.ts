@@ -13,6 +13,7 @@ import { registerCompactionNotices } from "./compaction-notices.ts";
 import { mountCompactionTranscript } from "./compaction-summary.ts";
 import { registerWriteScope } from "./write-scope.ts";
 import registerSharePoint from "../sharepoint/index.ts";
+import { registerPlugins } from "../plugins/index.ts";
 import type { OpenTransport, SessionTransport } from "./protocol.ts";
 import { openPrimaryActivity, type ActivityOwner } from "../primary-activity.ts";
 
@@ -272,6 +273,7 @@ export default async function sessions(pi: ExtensionAPI): Promise<void> {
   const speed = registerSpeed(pi, readStoredCredential);
   pi.registerShortcut("alt+s", { description: "Alternar Fast y Estándar", handler: speed.toggleFast });
   registerSharePoint(pi, { profile: getAgentDir() });
+  registerPlugins(pi, getAgentDir(), {}, drawing.wrapTextWithAnsi, drawing);
   registerCommandSearch(pi);
   registerCompactionNotices(pi, host.InteractiveMode);
   const turnHint = registerTurnHint(pi, CustomEditor, action => drawing.getKeybindings().getKeys(action), truncateToWidth, (tui, theme, ctx) => {

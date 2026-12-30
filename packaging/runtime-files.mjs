@@ -42,7 +42,7 @@ const dependencies = Object.fromEntries(Object.entries(manifest.dependencies ?? 
   return [name, version];
 }));
 const native = platform === "windows" ? [
-  { feature: "Delegation", path: "native/windows-job/target/release/stela-job.exe" },
+  { feature: "Delegation and optional plugins", path: "native/windows-job/target/release/stela-job.exe" },
   { feature: "Sessions and Windows write confirmations", path: "native/windows-sessions/target/release/stela-sessions.exe" },
 ] : [];
 console.log(JSON.stringify({
